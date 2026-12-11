@@ -120,8 +120,12 @@ export class NetworkClient {
     this.socket.emit('trade:cancel', { tradeId });
   }
 
-  buyItem(itemType: 'furniture' | 'seeds', itemId: string): void {
+  buyItem(itemType: 'furniture' | 'seeds' | 'hat', itemId: string): void {
     this.socket.emit('shop:buy', { itemType, itemId });
+  }
+
+  signGuestbook(ownerId: string, message: string): void {
+    this.socket.emit('home:signGuestbook', { ownerId, message });
   }
 
   placeFurniture(furnitureId: string, x: number, y: number): void {

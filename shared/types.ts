@@ -77,10 +77,27 @@ export interface PlacedFurniture {
   y: number;
 }
 
+export type HatId =
+  | 'none'
+  | 'chapeau_paille'
+  | 'couronne_fleurs'
+  | 'bonnet_renard'
+  | 'bandeau_arene'
+  | 'couronne_etoile';
+
 export interface AvatarConfig {
   hairColor: string;
   outfitColor: string;
   skinColor: string;
+  hat?: HatId;
+}
+
+export interface GuestbookEntry {
+  id: string;
+  authorId: string;
+  authorName: string;
+  message: string;
+  createdAt: number;
 }
 
 export type CropType = 'baie_seve' | 'baie_etoile' | 'fleur_dor';
@@ -117,6 +134,8 @@ export interface PlayerProfile {
   furnitureInventory: Record<string, number>;
   placedFurniture: PlacedFurniture[];
   gardenPlots?: GardenPlot[];
+  ownedHats?: HatId[];
+  guestbook?: GuestbookEntry[];
   houseLikes: number;
   likedHouseIds: string[];
   lastHarvestAt: number;
@@ -154,6 +173,7 @@ export interface HouseVisitData {
   ownerAvatar: AvatarConfig;
   placedFurniture: PlacedFurniture[];
   gardenPlots: GardenPlot[];
+  guestbook: GuestbookEntry[];
   creatures: CreatureInstance[];
   likes: number;
   hasLiked: boolean;

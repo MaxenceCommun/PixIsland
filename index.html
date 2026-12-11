@@ -33,6 +33,7 @@
           <button type="button" id="btn-open-arena" class="btn btn-purple">⚔️ PvP</button>
           <button type="button" id="btn-open-houses" class="btn btn-soft">🔑 Visites</button>
           <button type="button" id="btn-cycle-time" class="btn btn-soft" title="Changer l'heure">☀️ Jour</button>
+          <button type="button" id="btn-cycle-weather" class="btn btn-soft" title="Changer la météo">🌤️ Clair</button>
           <button type="button" id="btn-toggle-pad" class="btn btn-soft" title="Afficher/masquer le pad tactile">📱</button>
           <button type="button" id="btn-toggle-sfx" class="btn btn-soft" title="Effets sonores">🔊</button>
           <button type="button" id="btn-toggle-music" class="btn btn-soft" title="Musique cozy">🎵</button>
@@ -41,7 +42,7 @@
 
       <!-- Main Game Stage -->
       <main class="stage-wrap">
-        <canvas id="game-canvas" width="960" height="580" aria-label="Monde de PixIsland"></canvas>
+        <canvas id="game-canvas" width="1280" height="760" aria-label="Monde de PixIsland"></canvas>
 
         <!-- Contextual interaction prompt -->
         <div id="interact-banner" class="interact-banner" hidden></div>
@@ -61,6 +62,7 @@
             </div>
             <div class="home-bar-buttons">
               <button type="button" id="btn-home-garden" class="btn btn-green">🌱 Potager</button>
+              <button type="button" id="btn-home-guestbook" class="btn btn-soft">📖 Livre d'or</button>
               <button type="button" id="btn-home-decorate" class="btn btn-warm">🪑 Décorer</button>
               <button type="button" id="btn-home-harvest" class="btn btn-green">🎁 Récolter (<span id="home-pending">0</span>)</button>
               <button type="button" id="btn-home-adopt" class="btn btn-purple" hidden>🌟 Adopter Rare !</button>
@@ -204,6 +206,9 @@
         </div>
         <button type="button" id="btn-buy-seeds" class="btn btn-green">Acheter (25 🪙)</button>
       </div>
+      <h2 class="section-h2">🎩 Garde-Robe &amp; Chapeaux (visibles en multijoueur)</h2>
+      <div id="hats-list" class="card-grid"></div>
+      <h2 class="section-h2">🪑 Meubles &amp; Décorations</h2>
       <div id="shop-list" class="card-grid"></div>
     </dialog>
 
@@ -302,6 +307,19 @@
         Plante des Baies Sève (soin/bonheur), Baies Étoile (+55 XP) ou Fleurs d'Or (+35 🪙). Tes amis peuvent arroser tes parcelles pour accélérer la pousse !
       </p>
       <div id="garden-plots-list" class="card-grid"></div>
+    </dialog>
+
+    <!-- Modal 11: House Guestbook -->
+    <dialog id="dialog-guestbook" closedby="any" aria-labelledby="guestbook-title">
+      <div class="modal-header">
+        <h1 id="guestbook-title">📖 Livre d'or de la Maison</h1>
+        <form method="dialog"><button class="btn-close" aria-label="Fermer">✕</button></form>
+      </div>
+      <form id="guestbook-form" class="chat-form">
+        <input id="guestbook-input" type="text" maxlength="90" placeholder="Laisse un petit mot sympa (+8 🪙 chez un ami)..." required />
+        <button type="submit" class="btn btn-primary">Signer ✍️</button>
+      </form>
+      <div id="guestbook-list" class="mini-list"></div>
     </dialog>
 
     <script type="module" src="/src/main.ts"></script>

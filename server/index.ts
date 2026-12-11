@@ -17,6 +17,7 @@ import {
   CREATURE_SPECIES,
   CROP_CATALOG,
   FURNITURE_CATALOG,
+  HAT_CATALOG,
   LAGOON_FISHING_SPECIES,
   QUEST_CATALOG,
   WILD_ENCOUNTER_TABLE,
@@ -30,6 +31,7 @@ import type {
   CropType,
   Direction,
   DuelInvite,
+  HatId,
   HouseVisitData,
   OnlinePlayerState,
   PlayerProfile,
@@ -100,6 +102,7 @@ function buildHouseVisit(owner: PlayerProfile, viewer: PlayerProfile): HouseVisi
     ownerAvatar: owner.avatar,
     placedFurniture: owner.placedFurniture,
     gardenPlots: owner.gardenPlots,
+    guestbook: owner.guestbook ?? [],
     creatures: owner.creatures,
     likes: owner.houseLikes,
     hasLiked: viewer.likedHouseIds.includes(owner.id),
@@ -1049,10 +1052,39 @@ io.on('connection', (socket) => {
     emitTradeUpdate(session);
   });
 
-  socket.on('shop:buy', (payload: { itemType: 'furniture' | 'seeds'; itemId: string }) => {
+  socket.on('shop:buy', (payload: { itemType: 'furniture' | 'seeds' | 'hat'; itemId: string }) => {
     const ctx = getCurrentPlayer();
     if (!ctx) return;
-    const { profile } = ctx;
+    const { profile, online } = ctx;
+
+    if (payload.itemType === 'hat') {
+      const hatId = payload.itemId as HatId;
+      const def = HAT_CATALOG[hatId];
+      if (!def) return;
+      if (!profile.ownedHats) profile.ownedHats = ['none'];
+      if (profile.ownedHats.includes(hatId)) {
+        profile.avatar.hat = hatId;
+        online.avatar = { ...profile.avatar };
+        store.scheduleSave(profile.id);
+        emitProfile(profile.id);
+        io.to(getRoomKey(online.zone, online.homeOwnerId)).emit('world:playerMoved', online);
+        socket.emit('toast', `${def.emoji} ${def.name} équipé !`);
+        return;
+      }
+      if (profile.coins < def.priceCoins) {
+        socket.emit('toast', `Il faut ${def.priceCoins} 🪙 pour acheter ${def.name}.`);
+        return;
+      }
+      profile.coins -= def.priceCoins;
+      profile.ownedHats.push(hatId);
+      profile.avatar.hat = hatId;
+      online.avatar = { ...profile.avatar };
+      store.scheduleSave(profile.id);
+      emitProfile(profile.id);
+      io.to(getRoomKey(online.zone, online.homeOwnerId)).emit('world:playerMoved', online);
+      socket.emit('toast', `${def.emoji} ${def.name} acheté et équipé !`);
+      return;
+    }
 
     if (payload.itemType === 'seeds') {
       const price = 25;
@@ -1214,6 +1246,36 @@ io.on('connection', (socket) => {
     emitProfile(profile.id);
     broadcastHouseUpdate(profile.id);
     socket.emit('toast', `🌟 Incroyable ! ${sp.name} (Rare) a choisi de vivre chez toi !`);
+  });
+
+  socket.on('home:signGuestbook', (payload: { ownerId: string; message: string }) => {
+    const ctx = getCurrentPlayer();
+    if (!ctx) return;
+    const owner = store.get(payload.ownerId);
+    if (!owner) return;
+    const clean = String(payload.message ?? '').trim().slice(0, 90);
+    if (!clean) return;
+    if (!owner.guestbook) owner.guestbook = [];
+    const alreadySigned = owner.guestbook.some((g) => g.authorId === ctx.profile.id);
+    owner.guestbook.unshift({
+      id: `gb_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`,
+      authorId: ctx.profile.id,
+      authorName: ctx.profile.name,
+      message: clean,
+      createdAt: Date.now(),
+    });
+    owner.guestbook = owner.guestbook.slice(0, 20);
+    if (owner.id !== ctx.profile.id && !alreadySigned) {
+      ctx.profile.coins += 8;
+      emitProfile(ctx.profile.id);
+      store.scheduleSave(ctx.profile.id);
+      playerIdToSocket
+        .get(owner.id)
+        ?.emit('toast', `📖 ${ctx.profile.name} a signé ton Livre d’or !`);
+    }
+    store.scheduleSave(owner.id);
+    broadcastHouseUpdate(owner.id);
+    socket.emit('toast', '📖 Message ajouté au Livre d’or !');
   });
 
   socket.on('home:like', (payload: { ownerId: string }) => {

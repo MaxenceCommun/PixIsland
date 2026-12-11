@@ -4,6 +4,7 @@ import {
   CREATURE_SPECIES,
   CROP_CATALOG,
   FURNITURE_CATALOG,
+  HAT_CATALOG,
   QUEST_CATALOG,
   THEME_META,
   TYPE_META,
@@ -294,12 +295,36 @@ export function renderTeamModal(
 
 export function renderShopModal(
   profile: PlayerProfile,
-  onBuy: (itemType: 'furniture' | 'seeds', itemId: string) => void
+  onBuy: (itemType: 'furniture' | 'seeds' | 'hat', itemId: string) => void
 ): void {
   const list = document.getElementById('shop-list')!;
+  const hatsList = document.getElementById('hats-list')!;
   const seedBtn = document.getElementById('btn-buy-seeds') as HTMLButtonElement;
   seedBtn.disabled = profile.coins < 25;
   seedBtn.onclick = () => onBuy('seeds', 'seed_pack');
+
+  // Render Wardrobe / Hats
+  const ownedHats = new Set(profile.ownedHats ?? ['none']);
+  const currentHat = profile.avatar.hat ?? 'none';
+  hatsList.innerHTML = '';
+  for (const hat of Object.values(HAT_CATALOG)) {
+    const owned = ownedHats.has(hat.id);
+    const equipped = currentHat === hat.id;
+    const canAfford = profile.coins >= hat.priceCoins;
+    const card = document.createElement('div');
+    card.className = `shop-card ${equipped ? 'in-team' : ''}`;
+    card.innerHTML = `
+      <div><strong>${hat.emoji} ${hat.name}</strong></div>
+      <div class="muted">${hat.description}</div>
+      <button type="button" class="btn ${equipped ? 'btn-soft' : owned ? 'btn-green' : 'btn-purple'}" ${
+      equipped || (!owned && !canAfford) ? 'disabled' : ''
+    }>
+        ${equipped ? '✓ Équipé' : owned ? 'Porter' : `Acheter (${hat.priceCoins} 🪙)`}
+      </button>
+    `;
+    card.querySelector('button')!.addEventListener('click', () => onBuy('hat', hat.id));
+    hatsList.appendChild(card);
+  }
 
   list.innerHTML = '';
   for (const def of Object.values(FURNITURE_CATALOG)) {
@@ -958,5 +983,43 @@ export function renderGardenModal(
       }
     }
     list.appendChild(card);
+  }
+}
+
+export function renderGuestbookModal(
+  homeData: HouseVisitData,
+  onSign: (message: string) => void
+): void {
+  document.getElementById('guestbook-title')!.textContent = `📖 Livre d'or de ${homeData.ownerName}`;
+  const form = document.getElementById('guestbook-form') as HTMLFormElement;
+  const input = document.getElementById('guestbook-input') as HTMLInputElement;
+  form.onsubmit = (e) => {
+    e.preventDefault();
+    const txt = input.value.trim();
+    if (!txt) return;
+    onSign(txt);
+    input.value = '';
+  };
+
+  const list = document.getElementById('guestbook-list')!;
+  list.innerHTML = '';
+  const entries = homeData.guestbook ?? [];
+  if (entries.length === 0) {
+    list.innerHTML =
+      '<div class="muted">Aucun message dans le Livre d’or pour le moment. Sois le premier à signer !</div>';
+    return;
+  }
+  for (const entry of entries) {
+    const row = document.createElement('div');
+    row.className = 'list-row';
+    const dateStr = new Date(entry.createdAt).toLocaleTimeString('fr-FR', {
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+    row.innerHTML = `
+      <span><strong>${escapeHtml(entry.authorName)} :</strong> ${escapeHtml(entry.message)}</span>
+      <span class="muted">${dateStr}</span>
+    `;
+    list.appendChild(row);
   }
 }

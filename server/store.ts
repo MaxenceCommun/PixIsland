@@ -85,6 +85,8 @@ export class PlayerStore {
     if (!p.quests) {
       p.quests = { captures: 0, battlesWon: 0, fishCaught: 0, claimedIds: [] };
     }
+    if (!p.ownedHats) p.ownedHats = ['none'];
+    if (!p.guestbook) p.guestbook = [];
   }
 
   private loadJson(): void {
@@ -247,6 +249,8 @@ export class PlayerStore {
         { uid: `f_init_2`, furnitureId: 'parterre_tulipes', x: 8, y: 11 },
       ],
       gardenPlots: makeDefaultGardenPlots(),
+      ownedHats: ['none'],
+      guestbook: [],
       houseLikes: 0,
       likedHouseIds: [],
       lastHarvestAt: Date.now() - 25_000,

@@ -234,9 +234,8 @@ body {
 #game-canvas {
   width: 100%;
   height: 100%;
-  max-height: 74vh;
+  max-height: 76vh;
   object-fit: contain;
-  image-rendering: pixelated;
   display: block;
   cursor: pointer;
 }
@@ -347,9 +346,9 @@ body {
 }
 
 .deco-btn img {
-  width: 24px;
-  height: 24px;
-  image-rendering: pixelated;
+  width: 30px;
+  height: 30px;
+  object-fit: contain;
 }
 
 /* Chat */
@@ -581,9 +580,10 @@ dialog h1 {
 
 .starter-card img,
 .sprite-img {
-  width: 56px;
-  height: 56px;
-  image-rendering: pixelated;
+  width: 72px;
+  height: 72px;
+  object-fit: contain;
+  filter: drop-shadow(0 3px 4px rgba(45, 30, 18, 0.16));
 }
 
 /* Grids & Cards */
@@ -776,11 +776,11 @@ dialog h1 {
 .fighter-stage img {
   position: relative;
   z-index: 1;
-  width: 96px;
-  height: 96px;
-  image-rendering: pixelated;
-  filter: drop-shadow(0 4px 4px rgba(20, 34, 24, 0.2));
-  animation: pixFloat 2s ease-in-out infinite;
+  width: 124px;
+  height: 124px;
+  object-fit: contain;
+  filter: drop-shadow(0 6px 6px rgba(20, 34, 24, 0.24));
+  animation: pixFloat 2.2s ease-in-out infinite;
 }
 
 @keyframes pixFloat {

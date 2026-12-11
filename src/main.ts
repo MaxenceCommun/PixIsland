@@ -31,6 +31,7 @@ import {
   renderTeamModal,
   renderTradeModal,
   renderGardenModal,
+  renderGuestbookModal,
   setupLoginDialog,
   showToast,
 } from './ui.js';
@@ -40,6 +41,7 @@ import {
   updateWanderingPix,
   type TimeOfDay,
   type WanderingPix,
+  type WeatherMode,
 } from './worldRenderer.js';
 
 installDialogLightDismissFallback();
@@ -75,6 +77,7 @@ let activeInvite:
   | ({ kind: 'trade' } & TradeInvite)
   | null = null;
 let timeOfDay: TimeOfDay = 'day';
+let weather: WeatherMode = 'clear';
 
 // Input tracking
 const keys = new Set<string>();
@@ -166,6 +169,17 @@ const dialogArena = document.getElementById('dialog-arena') as HTMLDialogElement
 const dialogHouses = document.getElementById('dialog-houses') as HTMLDialogElement;
 const dialogQuests = document.getElementById('dialog-quests') as HTMLDialogElement;
 const dialogGarden = document.getElementById('dialog-garden') as HTMLDialogElement;
+const dialogGuestbook = document.getElementById('dialog-guestbook') as HTMLDialogElement;
+
+function openGuestbook(): void {
+  if (!profile || !homeData) return;
+  audio.click();
+  renderGuestbookModal(homeData, (msg) => {
+    audio.pet();
+    net.signGuestbook(homeData!.ownerId, msg);
+  });
+  if (!dialogGuestbook.open) dialogGuestbook.showModal();
+}
 
 function openGarden(): void {
   if (!profile || !homeData) return;
@@ -323,6 +337,24 @@ timeBtn.addEventListener('click', () => {
   }
 });
 
+const weatherBtn = document.getElementById('btn-cycle-weather')!;
+weatherBtn.addEventListener('click', () => {
+  audio.click();
+  if (weather === 'clear') {
+    weather = 'rain';
+    weatherBtn.textContent = '🌧️ Pluie';
+  } else if (weather === 'rain') {
+    weather = 'sakura';
+    weatherBtn.textContent = '🌸 Sakura';
+  } else if (weather === 'sakura') {
+    weather = 'stars';
+    weatherBtn.textContent = '🌠 Étoiles';
+  } else {
+    weather = 'clear';
+    weatherBtn.textContent = '🌤️ Clair';
+  }
+});
+
 const sfxBtn = document.getElementById('btn-toggle-sfx')!;
 sfxBtn.addEventListener('click', () => {
   const on = audio.toggleSfx();
@@ -361,6 +393,7 @@ document.getElementById('pad-interact')!.addEventListener('click', () => handleI
 
 // Home Bar buttons
 document.getElementById('btn-home-garden')!.addEventListener('click', openGarden);
+document.getElementById('btn-home-guestbook')!.addEventListener('click', openGuestbook);
 document.getElementById('btn-home-decorate')!.addEventListener('click', () => {
   audio.click();
   decorateMode = !decorateMode;
@@ -646,6 +679,12 @@ net.onHomeData((data) => {
         },
       });
     }
+    if (dialogGuestbook.open) {
+      renderGuestbookModal(data, (msg) => {
+        audio.pet();
+        net.signGuestbook(data.ownerId, msg);
+      });
+    }
   }
 });
 
@@ -904,6 +943,7 @@ function loop(now: number): void {
     {
       zone,
       timeOfDay,
+      weather,
       selfId: profile?.id ?? '',
       selfX,
       selfY,

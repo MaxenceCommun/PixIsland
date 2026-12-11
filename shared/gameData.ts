@@ -4,6 +4,7 @@ import type {
   ElementType,
   FurnitureDef,
   FurnitureTheme,
+  HatId,
   MoveDef,
 } from './types.js';
 
@@ -932,6 +933,59 @@ export const CROP_CATALOG: Record<CropType, CropDef> = {
     color: '#fbbf24',
     accent: '#fffbeb',
     description: 'Se récolte contre +35 🪙 et +2 🪵 matériaux déco !',
+  },
+};
+
+export interface HatDef {
+  id: HatId;
+  name: string;
+  emoji: string;
+  priceCoins: number;
+  description: string;
+}
+
+export const HAT_CATALOG: Record<HatId, HatDef> = {
+  none: {
+    id: 'none',
+    name: 'Aucun chapeau',
+    emoji: '👤',
+    priceCoins: 0,
+    description: 'Laisse tes cheveux au vent.',
+  },
+  chapeau_paille: {
+    id: 'chapeau_paille',
+    name: 'Chapeau de Paille',
+    emoji: '👒',
+    priceCoins: 45,
+    description: 'Idéal pour jardiner et pêcher au Lagon.',
+  },
+  couronne_fleurs: {
+    id: 'couronne_fleurs',
+    name: 'Couronne de Fleurs',
+    emoji: '🌸',
+    priceCoins: 60,
+    description: 'Tressée avec les fleurs féeriques de la Clairière.',
+  },
+  bonnet_renard: {
+    id: 'bonnet_renard',
+    name: 'Oreilles de Renard',
+    emoji: '🦊',
+    priceCoins: 75,
+    description: 'Un serre-tête tout doux inspiré de Flammiche.',
+  },
+  bandeau_arene: {
+    id: 'bandeau_arene',
+    name: 'Bandeau Champion',
+    emoji: '🎗️',
+    priceCoins: 85,
+    description: 'Le style officiel des duellistes de l’Arène.',
+  },
+  couronne_etoile: {
+    id: 'couronne_etoile',
+    name: 'Couronne Stellaire',
+    emoji: '👑',
+    priceCoins: 130,
+    description: 'Une couronne dorée qui scintille la nuit.',
   },
 };
 
