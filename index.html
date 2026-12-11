@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>PixIsland — Collection, Maison Cozy &amp; PvP</title>
+  </head>
+  <body>
+    <div id="app">
+      <!-- Top HUD -->
+      <header class="hud-top">
+        <div class="hud-brand">
+          <span class="brand-badge">🏝️ PixIsland</span>
+          <span id="zone-label" class="zone-pill">Place de PixIsland</span>
+          <span id="online-count" class="online-pill">● 1 en ligne</span>
+        </div>
+
+        <div class="hud-resources">
+          <div class="res-chip" title="Pièces">🪙 <span id="hud-coins">0</span></div>
+          <div class="res-chip" title="Matériaux Déco">🪵 <span id="hud-materials">0</span></div>
+          <div class="res-chip" title="Graines-Lien (capture)">🌱 <span id="hud-seeds">0</span></div>
+          <div class="res-chip" title="Rang PvP">🏆 <span id="hud-rating">1000</span></div>
+        </div>
+
+        <nav class="hud-actions" aria-label="Raccourcis du jeu">
+          <button type="button" id="btn-go-hub" class="btn btn-soft">🏘️ Village</button>
+          <button type="button" id="btn-go-wilds" class="btn btn-green">🌿 Clairière</button>
+          <button type="button" id="btn-go-lagoon" class="btn btn-sky">🐚 Lagon</button>
+          <button type="button" id="btn-go-home" class="btn btn-warm">🏡 Maison</button>
+          <button type="button" id="btn-open-team" class="btn btn-primary">🐾 Pix</button>
+          <button type="button" id="btn-open-shop" class="btn btn-soft">🛍️ Boutique</button>
+          <button type="button" id="btn-open-quests" class="btn btn-soft">📜 Quêtes <span id="quests-badge" class="quest-badge" hidden>0</span></button>
+          <button type="button" id="btn-open-arena" class="btn btn-purple">⚔️ PvP</button>
+          <button type="button" id="btn-open-houses" class="btn btn-soft">🔑 Visites</button>
+          <button type="button" id="btn-cycle-time" class="btn btn-soft" title="Changer l'heure">☀️ Jour</button>
+          <button type="button" id="btn-toggle-sfx" class="btn btn-soft" title="Effets sonores">🔊</button>
+          <button type="button" id="btn-toggle-music" class="btn btn-soft" title="Musique cozy">🎵</button>
+        </nav>
+      </header>
+
+      <!-- Main Game Stage -->
+      <main class="stage-wrap">
+        <canvas id="game-canvas" width="960" height="580" aria-label="Monde de PixIsland"></canvas>
+
+        <!-- Contextual interaction prompt -->
+        <div id="interact-banner" class="interact-banner" hidden></div>
+
+        <!-- Lagoon Fishing floating action -->
+        <div id="fish-action-bar" class="fish-action-bar" hidden>
+          <button type="button" id="btn-fish-now" class="btn btn-sky">🎣 Lancer la ligne (E)</button>
+        </div>
+
+        <!-- Home living bar (visible only inside a house) -->
+        <aside id="home-bar" class="home-bar" hidden>
+          <div class="home-bar-header">
+            <div>
+              <strong id="home-title">Ma Maison</strong>
+              <span id="home-comfort" class="pill-small">Confort : 0</span>
+              <span id="home-likes" class="pill-small">❤️ 0</span>
+            </div>
+            <div class="home-bar-buttons">
+              <button type="button" id="btn-home-decorate" class="btn btn-warm">🪑 Décorer</button>
+              <button type="button" id="btn-home-harvest" class="btn btn-green">🎁 Récolter (<span id="home-pending">0</span>)</button>
+              <button type="button" id="btn-home-adopt" class="btn btn-purple" hidden>🌟 Adopter Rare !</button>
+              <button type="button" id="btn-home-like" class="btn btn-pink" hidden>❤️ Laisser un cœur</button>
+            </div>
+          </div>
+          <div id="home-themes" class="home-themes"></div>
+          <div id="decorate-tray" class="decorate-tray" hidden>
+            <div class="tray-hint">
+              Clique sur une case verte pour placer le meuble sélectionné, ou clique sur un meuble déjà posé pour le ranger.
+            </div>
+            <div id="decorate-items" class="decorate-items"></div>
+          </div>
+        </aside>
+
+        <!-- Chat & online players panel (bottom-left) -->
+        <aside class="chat-panel" aria-label="Chat du village">
+          <div class="emote-bar" aria-label="Emotes rapides">
+            <button type="button" class="emote-btn" data-emote="👋">👋</button>
+            <button type="button" class="emote-btn" data-emote="❤️">❤️</button>
+            <button type="button" class="emote-btn" data-emote="✨">✨</button>
+            <button type="button" class="emote-btn" data-emote="⚔️">⚔️</button>
+            <button type="button" class="emote-btn" data-emote="😂">😂</button>
+          </div>
+          <div id="chat-log" class="chat-log"></div>
+          <form id="chat-form" class="chat-form">
+            <input
+              id="chat-input"
+              type="text"
+              maxlength="80"
+              placeholder="Dire bonjour aux joueurs..."
+              autocomplete="off"
+            />
+            <button type="submit" class="btn btn-soft">Envoyer</button>
+          </form>
+        </aside>
+
+        <!-- Controls help chip -->
+        <div class="controls-hint">
+          ZQSD / Flèches : Bouger • <strong>E</strong> : Interagir • <strong>Clic</strong> sur joueur/Pix
+        </div>
+
+        <!-- Toast notifications -->
+        <div id="toast-stack" class="toast-stack" aria-live="polite"></div>
+
+        <!-- Incoming PvP invite floating banner -->
+        <div id="invite-banner" class="invite-banner" hidden>
+          <span id="invite-text">Défi PvP reçu !</span>
+          <div class="invite-actions">
+            <button type="button" id="btn-accept-invite" class="btn btn-green">Accepter</button>
+            <button type="button" id="btn-decline-invite" class="btn btn-soft">Refuser</button>
+          </div>
+        </div>
+      </main>
+    </div>
+
+    <!-- Modal 1: Login / Character Creation -->
+    <dialog id="dialog-login" closedby="none" aria-labelledby="login-title">
+      <h1 id="login-title">🏝️ Bienvenue sur PixIsland !</h1>
+      <p class="modal-sub">
+        Capture des créatures féeriques, décore ta maison vivante et défie d'autres joueurs en PvP.
+      </p>
+      <form id="login-form" class="login-form">
+        <label class="field">
+          <span>Ton pseudo</span>
+          <input id="input-name" type="text" required maxlength="18" placeholder="Ex. Luna, Sacha, Léo..." autofocus />
+        </label>
+
+        <div class="avatar-picker">
+          <div>
+            <span class="picker-label">Cheveux</span>
+            <div id="pick-hair" class="swatch-row"></div>
+          </div>
+          <div>
+            <span class="picker-label">Tenue</span>
+            <div id="pick-outfit" class="swatch-row"></div>
+          </div>
+          <div>
+            <span class="picker-label">Peau</span>
+            <div id="pick-skin" class="swatch-row"></div>
+          </div>
+        </div>
+
+        <div id="starter-section">
+          <span class="picker-label">Choisis ton premier compagnon Pix</span>
+          <div id="starter-grid" class="starter-grid"></div>
+        </div>
+
+        <button type="submit" class="btn btn-primary btn-lg">Entrer sur PixIsland ✨</button>
+      </form>
+    </dialog>
+
+    <!-- Modal 2: Team & Collection (PixDex) -->
+    <dialog id="dialog-team" closedby="any" aria-labelledby="team-title">
+      <div class="modal-header">
+        <h1 id="team-title">🐾 Mes Pix &amp; Équipe (3 max)</h1>
+        <form method="dialog"><button class="btn-close" aria-label="Fermer">✕</button></form>
+      </div>
+      <p class="modal-sub">
+        Sélectionne jusqu'à <strong>3 créatures</strong> pour ton équipe de combat. Un bonheur ≥ 80 offre <strong>+8% de stats</strong> !
+      </p>
+      <div id="team-list" class="card-grid"></div>
+      <h2 class="section-h2">📖 PixDex — Espèces de PixIsland (<span id="pixdex-count">0/8</span>)</h2>
+      <div id="pixdex-list" class="pixdex-grid"></div>
+    </dialog>
+
+    <!-- Modal 3: Shop (Furniture & Seeds) -->
+    <dialog id="dialog-shop" closedby="any" aria-labelledby="shop-title">
+      <div class="modal-header">
+        <h1 id="shop-title">🛍️ Atelier Déco de Léo</h1>
+        <form method="dialog"><button class="btn-close" aria-label="Fermer">✕</button></form>
+      </div>
+      <p class="modal-sub">
+        Achète des <strong>Graines-Lien</strong> pour capturer et des <strong>meubles</strong> pour booster le bonheur et attirer des créatures rares chez toi !
+      </p>
+      <div class="seed-banner">
+        <div>
+          <strong>🌱 Pack de 3 Graines-Lien</strong>
+          <div class="muted">Indispensables pour capturer les créatures dans la Clairière Sauvage.</div>
+        </div>
+        <button type="button" id="btn-buy-seeds" class="btn btn-green">Acheter (25 🪙)</button>
+      </div>
+      <div id="shop-list" class="card-grid"></div>
+    </dialog>
+
+    <!-- Modal 4: PvP Arena & Leaderboard -->
+    <dialog id="dialog-arena" closedby="any" aria-labelledby="arena-title">
+      <div class="modal-header">
+        <h1 id="arena-title">⚔️ Arène PvP de PixIsland</h1>
+        <form method="dialog"><button class="btn-close" aria-label="Fermer">✕</button></form>
+      </div>
+      <div class="arena-top-actions">
+        <div class="arena-card">
+          <strong>Duel d'entraînement (Solo)</strong>
+          <p class="muted">Affronte l'équipe de 3 Pix de Maître Élian pour gagner des pièces et de l'XP.</p>
+          <button type="button" id="btn-start-bot" class="btn btn-purple">Combattre Maître Élian ⚔️</button>
+        </div>
+        <div class="arena-card">
+          <strong>Défier un joueur en ligne</strong>
+          <p class="muted">Sélectionne un joueur connecté ci-dessous (ou clique directement sur son perso dans le Village).</p>
+          <div id="arena-online-list" class="mini-list"></div>
+        </div>
+      </div>
+      <h2 class="section-h2">🏆 Classement PvP de l'Île</h2>
+      <div id="leaderboard-list" class="leaderboard-list"></div>
+    </dialog>
+
+    <!-- Modal 5: Visit Houses -->
+    <dialog id="dialog-houses" closedby="any" aria-labelledby="houses-title">
+      <div class="modal-header">
+        <h1 id="houses-title">🔑 Visiter les Maisons de PixIsland</h1>
+        <form method="dialog"><button class="btn-close" aria-label="Fermer">✕</button></form>
+      </div>
+      <p class="modal-sub">
+        Explore les maisons et jardins des autres joueurs, admire leurs créatures et laisse-leur un cœur !
+      </p>
+      <div id="houses-list" class="mini-list"></div>
+    </dialog>
+
+    <!-- Modal 6: Battle Arena (Wild & PvP 1v1) -->
+    <dialog id="dialog-battle" closedby="none" aria-labelledby="battle-title">
+      <div class="modal-header">
+        <h1 id="battle-title">⚔️ Combat</h1>
+        <span id="battle-turn-badge" class="pill-small">Tour 1</span>
+      </div>
+      <div id="battle-arena" class="battle-arena"></div>
+      <div id="battle-logs" class="battle-logs"></div>
+      <div id="battle-controls" class="battle-controls"></div>
+    </dialog>
+
+    <!-- Modal 7: Quick Player Actions (PvP, Trade, Visit) -->
+    <dialog id="dialog-player-actions" closedby="any" aria-labelledby="player-actions-title">
+      <div class="modal-header">
+        <h1 id="player-actions-title">👋 Joueur</h1>
+        <form method="dialog"><button class="btn-close" aria-label="Fermer">✕</button></form>
+      </div>
+      <p id="player-actions-sub" class="modal-sub"></p>
+      <div class="player-action-grid">
+        <button type="button" id="btn-act-pvp" class="btn btn-purple btn-lg">⚔️ Défier en combat PvP</button>
+        <button type="button" id="btn-act-trade" class="btn btn-green btn-lg">🤝 Proposer un échange de Pix</button>
+        <button type="button" id="btn-act-visit" class="btn btn-warm btn-lg">🏡 Visiter sa maison</button>
+      </div>
+    </dialog>
+
+    <!-- Modal 8: Live Player-to-Player Trade -->
+    <dialog id="dialog-trade" closedby="none" aria-labelledby="trade-title">
+      <div class="modal-header">
+        <h1 id="trade-title">🤝 Échange de Pix</h1>
+        <span id="trade-status-badge" class="pill-small">En cours</span>
+      </div>
+      <div id="trade-sides" class="trade-sides"></div>
+      <div id="trade-picker-wrap">
+        <strong class="picker-label">Choisis un de tes Pix à proposer :</strong>
+        <div id="trade-picker" class="decorate-items"></div>
+      </div>
+      <div id="trade-footer" class="trade-footer"></div>
+    </dialog>
+
+    <!-- Modal 9: Island Quests Journal -->
+    <dialog id="dialog-quests" closedby="any" aria-labelledby="quests-title">
+      <div class="modal-header">
+        <h1 id="quests-title">📜 Journal de Quêtes de PixIsland</h1>
+        <form method="dialog"><button class="btn-close" aria-label="Fermer">✕</button></form>
+      </div>
+      <p class="modal-sub">
+        Complète des objectifs d'exploration, de déco, de pêche et de combat pour gagner pièces, matériaux et Graines-Lien !
+      </p>
+      <div id="quests-list" class="mini-list"></div>
+    </dialog>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
