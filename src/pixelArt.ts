@@ -1,6 +1,6 @@
 import type { AvatarConfig, Direction } from '../shared/types.js';
 
-// Smooth HD 2D Illustrated Asset Loader + Chibi Character Renderer (Animal Crossing / Dofus style)
+// Smooth HD 2D Illustrated Asset Loader + Storybook Chibi Character Renderer (matching npc_mina & creatures)
 
 const imageCache = new Map<string, HTMLImageElement>();
 
@@ -42,9 +42,218 @@ function adjustHex(hex: string, amount: number): string {
   return `#${((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1)}`;
 }
 
+export function buildStorybookCharacterSvg(
+  avatar: AvatarConfig,
+  dir: Direction,
+  accessory?: 'shop' | 'arena' | 'houses' | 'healer'
+): string {
+  const ink = '#5a3825'; // Exact warm storybook brown ink matching Mina & Flammiche
+  const hair = avatar.hairColor;
+  const hairHi = adjustHex(hair, 38);
+  const hairSh = adjustHex(hair, -28);
+  const outfit = avatar.outfitColor;
+  const outfitHi = adjustHex(outfit, 30);
+  const outfitSh = adjustHex(outfit, -28);
+  const skin = avatar.skinColor;
+  const skinHi = adjustHex(skin, 14);
+  const skinSh = adjustHex(skin, -24);
+  const hat = avatar.hat ?? 'none';
+
+  const eyeShift = dir === 'left' ? -6 : dir === 'right' ? 6 : 0;
+  const isBack = dir === 'up';
+
+  const capeSvg =
+    accessory === 'arena'
+      ? `<path d="M92 134 Q68 178 76 206 Q128 216 180 206 Q188 178 164 134 Z" fill="url(#capeG)" stroke="${ink}" stroke-width="3" stroke-linejoin="round"/>`
+      : '';
+
+  const backpackSvg =
+    !accessory && isBack
+      ? `<rect x="94" y="138" width="68" height="54" rx="16" fill="#c78a52" stroke="${ink}" stroke-width="3"/>
+         <path d="M96 156 Q128 168 160 156" fill="none" stroke="${ink}" stroke-width="2.8"/>
+         <circle cx="128" cy="164" r="5" fill="#f5c451" stroke="${ink}" stroke-width="2.2"/>`
+      : '';
+
+  const faceSvg = isBack
+    ? `<ellipse cx="128" cy="96" rx="48" ry="43" fill="url(#hairG)" stroke="${ink}" stroke-width="3"/>
+       <path d="M96 76 Q128 60 160 76" fill="none" stroke="${hairHi}" stroke-width="5" stroke-linecap="round" opacity="0.5"/>`
+    : `
+      <!-- Cute side ears -->
+      <ellipse cx="82" cy="100" rx="7.5" ry="9.5" fill="${skin}" stroke="${ink}" stroke-width="2.8"/>
+      <ellipse cx="174" cy="100" rx="7.5" ry="9.5" fill="${skin}" stroke="${ink}" stroke-width="2.8"/>
+      <!-- Soft oval face -->
+      <ellipse cx="128" cy="98" rx="44" ry="38" fill="url(#skinG)" stroke="${ink}" stroke-width="3"/>
+      <!-- Soft rosy watercolor cheeks -->
+      <ellipse cx="${99 + eyeShift * 0.6}" cy="109" rx="10" ry="5.8" fill="#ff8f9e" opacity="0.45"/>
+      <ellipse cx="${157 + eyeShift * 0.6}" cy="109" rx="10" ry="5.8" fill="#ff8f9e" opacity="0.45"/>
+      <!-- Expressive storybook eyes (matching Mina) -->
+      <g transform="translate(${eyeShift},0)">
+        <ellipse cx="109" cy="98" rx="8.8" ry="10.2" fill="#ffffff"/>
+        <ellipse cx="110" cy="98" rx="7" ry="8.8" fill="#5e3a24"/>
+        <ellipse cx="110" cy="99" rx="4.2" ry="5.5" fill="#2e1b12"/>
+        <circle cx="106.5" cy="94" r="3" fill="#ffffff"/>
+        <circle cx="113" cy="102" r="1.4" fill="#ffffff"/>
+        <path d="M99 94 Q109 85 119 93" fill="none" stroke="${ink}" stroke-width="2.8" stroke-linecap="round"/>
+        <path d="M101 82 Q109 78 117 82" fill="none" stroke="${ink}" stroke-width="2.3" stroke-linecap="round"/>
+
+        <ellipse cx="147" cy="98" rx="8.8" ry="10.2" fill="#ffffff"/>
+        <ellipse cx="146" cy="98" rx="7" ry="8.8" fill="#5e3a24"/>
+        <ellipse cx="146" cy="99" rx="4.2" ry="5.5" fill="#2e1b12"/>
+        <circle cx="142.5" cy="94" r="3" fill="#ffffff"/>
+        <circle cx="149" cy="102" r="1.4" fill="#ffffff"/>
+        <path d="M137 93 Q147 85 157 94" fill="none" stroke="${ink}" stroke-width="2.8" stroke-linecap="round"/>
+        <path d="M139 82 Q147 78 155 82" fill="none" stroke="${ink}" stroke-width="2.3" stroke-linecap="round"/>
+
+        <path d="M121 113 Q128 119 135 113" fill="none" stroke="${ink}" stroke-width="2.6" stroke-linecap="round"/>
+      </g>
+      <!-- Sculpted layered bangs & hair crown -->
+      <path d="M79 96 C77 58 102 44 128 44 C154 44 179 58 177 96 C172 84 166 74 158 70 C152 79 144 84 136 84 C139 76 140 69 136 64 C126 78 114 85 100 84 C104 77 104 72 101 68 C92 76 84 85 79 96 Z"
+            fill="url(#hairG)" stroke="${ink}" stroke-width="3" stroke-linejoin="round"/>
+      <path d="M97 61 Q128 49 159 61" fill="none" stroke="${hairHi}" stroke-width="5" stroke-linecap="round" opacity="0.5"/>
+    `;
+
+  let accessoryPropSvg = '';
+  if (accessory === 'shop') {
+    accessoryPropSvg = `
+      <path d="M107 154 L149 154 L154 202 Q128 208 102 202 Z" fill="#fffaf0" stroke="${ink}" stroke-width="2.8" stroke-linejoin="round"/>
+      <rect x="116" y="176" width="24" height="14" rx="4" fill="#f3e6cf" stroke="${ink}" stroke-width="2.2"/>
+      <path d="M168 176 Q184 164 200 176 L196 198 Q184 204 172 198 Z" fill="#d9a15b" stroke="${ink}" stroke-width="2.8" stroke-linejoin="round"/>
+      <path d="M174 174 Q184 156 194 174" fill="none" stroke="${ink}" stroke-width="2.8"/>
+    `;
+  } else if (accessory === 'arena') {
+    accessoryPropSvg = `
+      <path d="M104 140 Q128 152 152 140" fill="none" stroke="#fde047" stroke-width="4" stroke-linecap="round"/>
+      <path d="M100 176 Q128 184 156 176" fill="none" stroke="#4c1d95" stroke-width="4.5" stroke-linecap="round"/>
+      <circle cx="128" cy="180" r="5" fill="#fde047" stroke="${ink}" stroke-width="2.2"/>
+    `;
+  } else if (accessory === 'healer') {
+    accessoryPropSvg = `
+      <path d="M98 186 Q128 196 158 186" fill="none" stroke="#fff3f8" stroke-width="3.5" stroke-dasharray="6 6" stroke-linecap="round"/>
+      <circle cx="186" cy="176" r="14" fill="#ff85b3" stroke="${ink}" stroke-width="2.8"/>
+      <circle cx="182" cy="171" r="4" fill="#ffd9e8"/>
+      <rect x="181" y="156" width="10" height="8" rx="3" fill="#d9a15b" stroke="${ink}" stroke-width="2.5"/>
+    `;
+  } else if (!accessory) {
+    accessoryPropSvg = `
+      <path d="M100 137 Q128 152 156 137 Q159 149 150 155 Q128 164 106 155 Q97 149 100 137 Z" fill="#fff3d1" stroke="${ink}" stroke-width="2.8" stroke-linejoin="round"/>
+      <path d="M136 152 L144 173 Q138 178 131 172 L126 154 Z" fill="#ffe7ad" stroke="${ink}" stroke-width="2.5" stroke-linejoin="round"/>
+      <path d="M100 176 Q128 184 156 176" fill="none" stroke="#8c5835" stroke-width="4.5" stroke-linecap="round"/>
+      <circle cx="128" cy="180" r="4.8" fill="#f5c451" stroke="${ink}" stroke-width="2.2"/>
+    `;
+  }
+
+  let hatSvg = '';
+  if (hat === 'chapeau_paille') {
+    hatSvg = `
+      <ellipse cx="128" cy="60" rx="70" ry="20" fill="#f0c86e" stroke="${ink}" stroke-width="3"/>
+      <path d="M84 58 C84 24 172 24 172 58 Z" fill="#f7da8f" stroke="${ink}" stroke-width="3"/>
+      <path d="M86 55 Q128 64 170 55" fill="none" stroke="#36a89c" stroke-width="7.5" stroke-linecap="round"/>
+      <ellipse cx="96" cy="54" rx="10" ry="6" fill="#4cc4b7" stroke="${ink}" stroke-width="2.5"/>
+    `;
+  } else if (hat === 'couronne_fleurs' || accessory === 'healer') {
+    hatSvg = `
+      <path d="M88 64 Q128 46 168 64" fill="none" stroke="#4ca857" stroke-width="7" stroke-linecap="round"/>
+      <circle cx="98" cy="58" r="10" fill="#ff85b3" stroke="${ink}" stroke-width="2.5"/><circle cx="98" cy="58" r="3.5" fill="#fff59d"/>
+      <circle cx="128" cy="50" r="11" fill="#ffe066" stroke="${ink}" stroke-width="2.5"/><circle cx="128" cy="50" r="3.5" fill="#ff8f66"/>
+      <circle cx="158" cy="58" r="10" fill="#c792f7" stroke="${ink}" stroke-width="2.5"/><circle cx="158" cy="58" r="3.5" fill="#ffffff"/>
+    `;
+  } else if (hat === 'bonnet_renard') {
+    hatSvg = `
+      <path d="M84 68 Q78 24 114 48 Z" fill="#f27a3d" stroke="${ink}" stroke-width="3" stroke-linejoin="round"/>
+      <path d="M90 62 Q88 38 107 52 Z" fill="#fff0cc"/>
+      <path d="M172 68 Q178 24 142 48 Z" fill="#f27a3d" stroke="${ink}" stroke-width="3" stroke-linejoin="round"/>
+      <path d="M166 62 Q168 38 149 52 Z" fill="#fff0cc"/>
+    `;
+  } else if (hat === 'bandeau_arene' || accessory === 'arena') {
+    hatSvg = `
+      <path d="M82 68 Q128 54 174 68 L172 79 Q128 66 84 79 Z" fill="#8b5cf6" stroke="${ink}" stroke-width="2.8" stroke-linejoin="round"/>
+      <polygon points="128,57 132,65 140,65 134,70 136,78 128,73 120,78 122,70 116,65 124,65" fill="#fde047" stroke="${ink}" stroke-width="2.2"/>
+    `;
+  } else if (hat === 'couronne_etoile') {
+    hatSvg = `
+      <path d="M98 56 L94 26 L114 42 L128 18 L142 42 L162 26 L158 56 Z" fill="#fbbf24" stroke="${ink}" stroke-width="3" stroke-linejoin="round"/>
+      <circle cx="128" cy="43" r="6" fill="#e879f9" stroke="${ink}" stroke-width="2.2"/>
+    `;
+  }
+
+  const backHairSvg =
+    accessory === 'healer'
+      ? `<path d="M78 96 Q68 128 84 142 Q96 144 102 134 L154 134 Q160 144 172 142 Q188 128 178 96 Z" fill="${hairSh}" stroke="${ink}" stroke-width="3" stroke-linejoin="round"/>`
+      : `<path d="M82 96 Q78 118 90 128 L166 128 Q178 118 174 96 Z" fill="${hairSh}" stroke="${ink}" stroke-width="3" stroke-linejoin="round"/>`;
+
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+    <defs>
+      <radialGradient id="skinG" cx="42%" cy="35%" r="65%">
+        <stop offset="0%" stop-color="${skinHi}"/>
+        <stop offset="78%" stop-color="${skin}"/>
+        <stop offset="100%" stop-color="${skinSh}"/>
+      </radialGradient>
+      <linearGradient id="hairG" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="${hairHi}"/>
+        <stop offset="50%" stop-color="${hair}"/>
+        <stop offset="100%" stop-color="${hairSh}"/>
+      </linearGradient>
+      <linearGradient id="outfitG" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="${outfitHi}"/>
+        <stop offset="65%" stop-color="${outfit}"/>
+        <stop offset="100%" stop-color="${outfitSh}"/>
+      </linearGradient>
+      <linearGradient id="capeG" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#8b5cf6"/>
+        <stop offset="100%" stop-color="#5b21b6"/>
+      </linearGradient>
+    </defs>
+
+    ${backHairSvg}
+    ${capeSvg}
+
+    <!-- Graceful tapered legs & boots -->
+    <path d="M107 196 L104 224 Q104 231 112 231 L118 231 Q121 224 119 198 Z" fill="${skin}" stroke="${ink}" stroke-width="2.8"/>
+    <path d="M149 196 L152 224 Q152 231 144 231 L138 231 Q135 224 137 198 Z" fill="${skin}" stroke="${ink}" stroke-width="2.8"/>
+    <ellipse cx="110" cy="233" rx="13" ry="8" fill="#8f5d38" stroke="${ink}" stroke-width="3"/>
+    <ellipse cx="146" cy="233" rx="13" ry="8" fill="#8f5d38" stroke="${ink}" stroke-width="3"/>
+    <path d="M102 230 Q110 227 118 230 M138 230 Q146 227 154 230" fill="none" stroke="#c79060" stroke-width="2.4" stroke-linecap="round"/>
+
+    <!-- Graceful arms with cute hands -->
+    <path d="M98 145 Q80 164 76 181 Q76 189 84 187 Q92 181 104 158 Z" fill="${skin}" stroke="${ink}" stroke-width="2.8" stroke-linejoin="round"/>
+    <path d="M158 145 Q176 164 180 181 Q180 189 172 187 Q164 181 152 158 Z" fill="${skin}" stroke="${ink}" stroke-width="2.8" stroke-linejoin="round"/>
+    <ellipse cx="96" cy="148" rx="11.5" ry="10.5" fill="${outfitHi}" stroke="${ink}" stroke-width="2.8"/>
+    <ellipse cx="160" cy="148" rx="11.5" ry="10.5" fill="${outfitHi}" stroke="${ink}" stroke-width="2.8"/>
+
+    <!-- Flared cozy tunic / dress with painted folds -->
+    <path d="M104 138 L152 138 L164 198 Q128 210 92 198 Z" fill="url(#outfitG)" stroke="${ink}" stroke-width="3" stroke-linejoin="round"/>
+    <path d="M114 168 Q112 186 110 198 M142 168 Q144 186 146 198" fill="none" stroke="${outfitSh}" stroke-width="2.8" stroke-linecap="round" opacity="0.55"/>
+
+    <!-- Neck with soft chin shadow -->
+    <rect x="119" y="128" width="18" height="14" rx="6" fill="${skin}" stroke="${ink}" stroke-width="2.6"/>
+    <path d="M121 134 Q128 139 135 134" fill="none" stroke="${skinSh}" stroke-width="3"/>
+
+    ${accessoryPropSvg}
+    ${backpackSvg}
+    ${faceSvg}
+    ${hatSvg}
+  </svg>`;
+}
+
+const charSvgImageCache = new Map<string, HTMLImageElement>();
+
+function getStorybookCharacterImage(
+  avatar: AvatarConfig,
+  dir: Direction,
+  accessory?: 'shop' | 'arena' | 'houses' | 'healer'
+): HTMLImageElement {
+  const key = `${avatar.hairColor}|${avatar.outfitColor}|${avatar.skinColor}|${avatar.hat ?? 'none'}|${dir}|${accessory ?? ''}`;
+  const cached = charSvgImageCache.get(key);
+  if (cached) return cached;
+  const svg = buildStorybookCharacterSvg(avatar, dir, accessory);
+  const img = new Image();
+  img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+  charSvgImageCache.set(key, img);
+  return img;
+}
+
 /**
- * Draws a smooth, hand-painted style 2D Chibi character (Animal Crossing / Dofus proportions)
- * with rounded curves, soft cel-shading, expressive glossy eyes, and customizable hair/outfit/hats.
+ * Draws a storybook 2D illustrated character matching npc_mina & creature sprites.
  */
 export function drawCharacterSprite(
   ctx: CanvasRenderingContext2D,
@@ -56,351 +265,27 @@ export function drawCharacterSprite(
   walkPhase: number,
   accessory?: 'shop' | 'arena' | 'houses' | 'healer'
 ): void {
-  // Use the AI-illustrated NPC Mina directly for the Houses NPC!
-  if (accessory === 'houses') {
-    const minaImg = getPropImage('npc_mina');
-    if (minaImg.complete && minaImg.naturalWidth > 0) {
-      const bob = Math.sin(walkPhase) * 1.4;
-      ctx.save();
-      ctx.fillStyle = 'rgba(26, 40, 28, 0.22)';
-      ctx.beginPath();
-      ctx.ellipse(px, py + 4, size * 0.36, size * 0.14, 0, 0, Math.PI * 2);
-      ctx.fill();
-      const drawS = size * 1.48;
-      ctx.drawImage(minaImg, px - drawS / 2, py - drawS + 9 + bob, drawS, drawS);
-      ctx.restore();
-      return;
-    }
-  }
+  const isMina = accessory === 'houses';
+  const img = isMina
+    ? getPropImage('npc_mina')
+    : getStorybookCharacterImage(avatar, dir, accessory);
 
-  const s = size / 34;
   const wave = Math.sin(walkPhase);
-  const bob = Math.abs(wave) * -2.6 * s;
-  const cx = px;
-  const baseY = py + 3 * s;
-
-  const outline = '#3e271d';
-  const hairLight = adjustHex(avatar.hairColor, 34);
-  const hairDark = adjustHex(avatar.hairColor, -26);
-  const outfitLight = adjustHex(avatar.outfitColor, 28);
-  const outfitDark = adjustHex(avatar.outfitColor, -26);
-  const skinLight = adjustHex(avatar.skinColor, 12);
+  const hop = Math.abs(wave) * 2.4;
+  const tilt = wave * 0.045;
+  const drawSize = size * 1.54;
 
   ctx.save();
-  ctx.lineJoin = 'round';
-  ctx.lineCap = 'round';
-
-  // Ground shadow
-  ctx.fillStyle = 'rgba(24, 38, 28, 0.24)';
+  // Soft oval shadow matching Mina & Flammiche
+  ctx.fillStyle = 'rgba(24, 38, 28, 0.22)';
   ctx.beginPath();
-  ctx.ellipse(cx, baseY + 1 * s, 11.5 * s, 4.2 * s, 0, 0, Math.PI * 2);
+  ctx.ellipse(px, py + 4, size * 0.36, size * 0.13, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  // Animated rounded boots
-  const leftStep = wave * 2.2 * s;
-  const rightStep = -wave * 2.2 * s;
-  const drawBoot = (bx: number, by: number) => {
-    ctx.fillStyle = '#5a3928';
-    ctx.strokeStyle = outline;
-    ctx.lineWidth = 1.8 * s;
-    ctx.beginPath();
-    ctx.ellipse(bx, by, 4.2 * s, 3.2 * s, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = '#85573f';
-    ctx.beginPath();
-    ctx.ellipse(bx - 0.8 * s, by - 0.9 * s, 1.8 * s, 1 * s, 0, 0, Math.PI * 2);
-    ctx.fill();
-  };
-  drawBoot(cx - 4.5 * s, baseY - 2.2 * s + Math.min(0, leftStep));
-  drawBoot(cx + 4.5 * s, baseY - 2.2 * s + Math.min(0, rightStep));
-
-  const bodyY = baseY - 12 * s + bob;
-
-  // Back cloak for Arena Master
-  if (accessory === 'arena') {
-    ctx.fillStyle = '#6d28d9';
-    ctx.strokeStyle = outline;
-    ctx.lineWidth = 1.8 * s;
-    ctx.beginPath();
-    ctx.moveTo(cx - 8 * s, bodyY - 2 * s);
-    ctx.quadraticCurveTo(cx - 12 * s, bodyY + 9 * s, cx - 7 * s, bodyY + 11 * s);
-    ctx.lineTo(cx + 7 * s, bodyY + 11 * s);
-    ctx.quadraticCurveTo(cx + 12 * s, bodyY + 9 * s, cx + 8 * s, bodyY - 2 * s);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
+  if (img.complete && img.naturalWidth > 0) {
+    ctx.translate(px, py + 8 - hop);
+    ctx.rotate(tilt);
+    ctx.drawImage(img, -drawSize / 2, -drawSize, drawSize, drawSize);
   }
-
-  // Swinging rounded arms
-  const drawArm = (ax: number, ay: number, angle: number) => {
-    ctx.save();
-    ctx.translate(ax, ay);
-    ctx.rotate(angle);
-    ctx.fillStyle = avatar.outfitColor;
-    ctx.strokeStyle = outline;
-    ctx.lineWidth = 1.7 * s;
-    ctx.beginPath();
-    ctx.ellipse(0, 3.2 * s, 3.1 * s, 4.6 * s, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    // Cute round hand
-    ctx.fillStyle = avatar.skinColor;
-    ctx.beginPath();
-    ctx.arc(0, 6.8 * s, 2.4 * s, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    ctx.restore();
-  };
-  drawArm(cx - 8.2 * s, bodyY - 1 * s, wave * 0.35 + 0.15);
-  drawArm(cx + 8.2 * s, bodyY - 1 * s, -wave * 0.35 - 0.15);
-
-  // Cute rounded tunic / dress torso with gradient shading
-  const bodyGrad = ctx.createLinearGradient(cx - 8 * s, bodyY - 5 * s, cx + 8 * s, bodyY + 10 * s);
-  bodyGrad.addColorStop(0, outfitLight);
-  bodyGrad.addColorStop(0.6, avatar.outfitColor);
-  bodyGrad.addColorStop(1, outfitDark);
-  ctx.fillStyle = bodyGrad;
-  ctx.strokeStyle = outline;
-  ctx.lineWidth = 1.9 * s;
-  ctx.beginPath();
-  ctx.moveTo(cx - 6.8 * s, bodyY - 4 * s);
-  ctx.quadraticCurveTo(cx - 9.5 * s, bodyY + 6 * s, cx - 7.5 * s, bodyY + 9.2 * s);
-  ctx.quadraticCurveTo(cx, bodyY + 11.2 * s, cx + 7.5 * s, bodyY + 9.2 * s);
-  ctx.quadraticCurveTo(cx + 9.5 * s, bodyY + 6 * s, cx + 6.8 * s, bodyY - 4 * s);
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
-
-  // Cozy apron (shop) or explorer scarf & belt
-  if (accessory === 'shop') {
-    ctx.fillStyle = '#fff9ee';
-    ctx.strokeStyle = outline;
-    ctx.lineWidth = 1.4 * s;
-    ctx.beginPath();
-    ctx.roundRect(cx - 5.2 * s, bodyY - 0.5 * s, 10.4 * s, 9.2 * s, 3 * s);
-    ctx.fill();
-    ctx.stroke();
-  } else {
-    // Cozy cream scarf collar
-    ctx.fillStyle = '#fff3d4';
-    ctx.strokeStyle = outline;
-    ctx.lineWidth = 1.5 * s;
-    ctx.beginPath();
-    ctx.ellipse(cx, bodyY - 3 * s, 7.6 * s, 3.2 * s, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    // Golden buckle / scarf knot
-    ctx.fillStyle = '#f5b841';
-    ctx.beginPath();
-    ctx.arc(cx, bodyY - 1.5 * s, 2.1 * s, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-  }
-
-  // Big adorable Animal Crossing Chibi Head
-  const headY = bodyY - 12.2 * s;
-  const headR = 11.2 * s;
-
-  // Back hair volume
-  ctx.fillStyle = hairDark;
-  ctx.strokeStyle = outline;
-  ctx.lineWidth = 1.9 * s;
-  ctx.beginPath();
-  ctx.ellipse(cx, headY - 0.5 * s, headR * 1.07, headR * 1.03, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.stroke();
-
-  if (dir !== 'up') {
-    // Soft shaded face oval
-    const faceGrad = ctx.createRadialGradient(
-      cx - 2 * s,
-      headY - 2 * s,
-      2 * s,
-      cx,
-      headY + 1 * s,
-      headR
-    );
-    faceGrad.addColorStop(0, skinLight);
-    faceGrad.addColorStop(1, avatar.skinColor);
-    ctx.fillStyle = faceGrad;
-    ctx.strokeStyle = outline;
-    ctx.lineWidth = 1.9 * s;
-    ctx.beginPath();
-    ctx.ellipse(cx, headY + 1 * s, headR * 0.96, headR * 0.88, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-
-    // Soft glossy chibi eyes + rosy blush + tiny happy smile
-    const shiftX = dir === 'left' ? -2.4 * s : dir === 'right' ? 2.4 * s : 0;
-    const eyeY = headY + 1.6 * s;
-
-    // Rosy cheek blushes
-    ctx.fillStyle = 'rgba(255, 130, 152, 0.45)';
-    ctx.beginPath();
-    ctx.ellipse(cx - 5.6 * s + shiftX * 0.7, eyeY + 3.2 * s, 2.4 * s, 1.4 * s, 0, 0, Math.PI * 2);
-    ctx.ellipse(cx + 5.6 * s + shiftX * 0.7, eyeY + 3.2 * s, 2.4 * s, 1.4 * s, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Eyes
-    const drawEye = (ex: number) => {
-      ctx.fillStyle = '#251c22';
-      ctx.beginPath();
-      ctx.ellipse(ex, eyeY, 2 * s, 2.6 * s, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = '#ffffff';
-      ctx.beginPath();
-      ctx.arc(ex - 0.6 * s, eyeY - 0.9 * s, 0.95 * s, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.beginPath();
-      ctx.arc(ex + 0.6 * s, eyeY + 0.9 * s, 0.45 * s, 0, Math.PI * 2);
-      ctx.fill();
-    };
-    drawEye(cx - 3.8 * s + shiftX);
-    drawEye(cx + 3.8 * s + shiftX);
-
-    // Cute smile
-    ctx.strokeStyle = '#5c3329';
-    ctx.lineWidth = 1.3 * s;
-    ctx.beginPath();
-    ctx.arc(cx + shiftX * 0.8, eyeY + 2.4 * s, 2.1 * s, 0.15 * Math.PI, 0.85 * Math.PI);
-    ctx.stroke();
-
-    // Layered sculpted hair cap & bangs
-    const hairGrad = ctx.createLinearGradient(cx, headY - headR, cx, headY + 2 * s);
-    hairGrad.addColorStop(0, hairLight);
-    hairGrad.addColorStop(0.6, avatar.hairColor);
-    hairGrad.addColorStop(1, hairDark);
-    ctx.fillStyle = hairGrad;
-    ctx.strokeStyle = outline;
-    ctx.lineWidth = 1.8 * s;
-    ctx.beginPath();
-    ctx.arc(cx, headY - 1.2 * s, headR * 1.02, Math.PI * 0.98, Math.PI * 2.02);
-    ctx.quadraticCurveTo(cx + 7 * s, headY - 1 * s, cx + 3.5 * s, headY - 4.2 * s);
-    ctx.quadraticCurveTo(cx, headY - 0.8 * s, cx - 3.5 * s, headY - 4.2 * s);
-    ctx.quadraticCurveTo(cx - 7 * s, headY - 1 * s, cx - headR * 1.02, headY - 1.2 * s);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-
-    // Hair specular shine arc
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
-    ctx.lineWidth = 1.8 * s;
-    ctx.beginPath();
-    ctx.arc(cx - 1 * s, headY - 2.5 * s, headR * 0.7, Math.PI * 1.15, Math.PI * 1.65);
-    ctx.stroke();
-  } else {
-    // Full smooth back of hair
-    const hairGrad = ctx.createRadialGradient(
-      cx - 2 * s,
-      headY - 4 * s,
-      2 * s,
-      cx,
-      headY,
-      headR * 1.05
-    );
-    hairGrad.addColorStop(0, hairLight);
-    hairGrad.addColorStop(0.7, avatar.hairColor);
-    hairGrad.addColorStop(1, hairDark);
-    ctx.fillStyle = hairGrad;
-    ctx.strokeStyle = outline;
-    ctx.lineWidth = 1.9 * s;
-    ctx.beginPath();
-    ctx.arc(cx, headY - 0.5 * s, headR * 1.03, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-  }
-
-  // Equipped Hats & NPC Accessories (smooth illustrated vectors!)
-  const hat = avatar.hat;
-  ctx.strokeStyle = outline;
-  ctx.lineWidth = 1.7 * s;
-
-  if (hat === 'chapeau_paille') {
-    ctx.fillStyle = '#e8ba58';
-    ctx.beginPath();
-    ctx.ellipse(cx, headY - 7.5 * s, 15.5 * s, 4.4 * s, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = '#f5cf7a';
-    ctx.beginPath();
-    ctx.ellipse(cx, headY - 11.2 * s, 9.2 * s, 5.4 * s, 0, Math.PI, Math.PI * 2);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = '#2a9d8f';
-    ctx.fillRect(cx - 9 * s, headY - 11.2 * s, 18 * s, 2.4 * s);
-  } else if (hat === 'couronne_fleurs' || accessory === 'healer') {
-    const flowers = [
-      { fx: -7, fy: -8.5, col: '#ff7eb3' },
-      { fx: 0, fy: -10.5, col: '#ffe066' },
-      { fx: 7, fy: -8.5, col: '#c084fc' },
-    ];
-    ctx.strokeStyle = '#3b8c47';
-    ctx.lineWidth = 3 * s;
-    ctx.beginPath();
-    ctx.arc(cx, headY - 3 * s, 10 * s, Math.PI * 1.15, Math.PI * 1.85);
-    ctx.stroke();
-    ctx.strokeStyle = outline;
-    ctx.lineWidth = 1.3 * s;
-    for (const f of flowers) {
-      ctx.fillStyle = f.col;
-      ctx.beginPath();
-      ctx.arc(cx + f.fx * s, headY + f.fy * s, 3.6 * s, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = '#fff9d6';
-      ctx.beginPath();
-      ctx.arc(cx + f.fx * s, headY + f.fy * s, 1.3 * s, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  } else if (hat === 'bonnet_renard') {
-    const drawEar = (sign: number) => {
-      ctx.fillStyle = '#f2783d';
-      ctx.beginPath();
-      ctx.moveTo(cx + sign * 3.5 * s, headY - 9 * s);
-      ctx.quadraticCurveTo(cx + sign * 9 * s, headY - 19 * s, cx + sign * 11 * s, headY - 8 * s);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = '#fff0cc';
-      ctx.beginPath();
-      ctx.moveTo(cx + sign * 5 * s, headY - 9.5 * s);
-      ctx.quadraticCurveTo(cx + sign * 8.4 * s, headY - 15.2 * s, cx + sign * 9.5 * s, headY - 9 * s);
-      ctx.closePath();
-      ctx.fill();
-    };
-    drawEar(-1);
-    drawEar(1);
-  } else if (hat === 'bandeau_arene' || accessory === 'arena') {
-    ctx.fillStyle = '#8b5cf6';
-    ctx.beginPath();
-    ctx.roundRect(cx - 10.5 * s, headY - 7.5 * s, 21 * s, 3.6 * s, 2 * s);
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = '#fde047';
-    ctx.beginPath();
-    ctx.arc(cx, headY - 5.7 * s, 2.3 * s, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-  } else if (hat === 'couronne_etoile') {
-    ctx.fillStyle = '#fbbf24';
-    ctx.beginPath();
-    ctx.moveTo(cx - 7.5 * s, headY - 9.5 * s);
-    ctx.lineTo(cx - 8.5 * s, headY - 16.5 * s);
-    ctx.lineTo(cx - 3.5 * s, headY - 12.5 * s);
-    ctx.lineTo(cx, headY - 18.5 * s);
-    ctx.lineTo(cx + 3.5 * s, headY - 12.5 * s);
-    ctx.lineTo(cx + 8.5 * s, headY - 16.5 * s);
-    ctx.lineTo(cx + 7.5 * s, headY - 9.5 * s);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = '#e879f9';
-    ctx.beginPath();
-    ctx.arc(cx, headY - 12 * s, 2 * s, 0, Math.PI * 2);
-    ctx.fill();
-  }
-
   ctx.restore();
 }

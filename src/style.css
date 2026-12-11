@@ -96,8 +96,13 @@ body {
 
 .hud-actions {
   display: flex;
-  gap: 6px;
+  gap: 5px;
   flex-wrap: wrap;
+}
+
+.hud-actions .btn {
+  padding: 5px 8px;
+  font-size: 0.79rem;
 }
 
 /* Buttons */

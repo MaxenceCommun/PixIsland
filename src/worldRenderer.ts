@@ -408,7 +408,7 @@ export class WorldRenderer {
             timeSec * 1.5,
             npc.role
           );
-          this.drawTag(npc.x * TILE_SIZE, npc.y * TILE_SIZE - 42, npc.name, '#3b2e26');
+          this.drawTag(npc.x * TILE_SIZE, npc.y * TILE_SIZE - 50, npc.name, '#3b2e26');
         },
       });
     }
@@ -476,9 +476,9 @@ export class WorldRenderer {
         draw: () => {
           drawCharacterSprite(ctx, px, py, 36, op.avatar, dir, walk);
           const label = op.inBattle ? `⚔️ ${op.name}` : op.name;
-          this.drawTag(px, py - 42, label, isSelf ? '#226949' : '#2a4a6e');
+          this.drawTag(px, py - 50, label, isSelf ? '#226949' : '#2a4a6e');
           if (op.chatText && op.chatTimestamp && Date.now() - op.chatTimestamp < 6500) {
-            this.drawSpeechBubble(px, py - 62, op.chatText);
+            this.drawSpeechBubble(px, py - 70, op.chatText);
           }
         },
       });
@@ -688,24 +688,30 @@ export class WorldRenderer {
         const h = hash2d(x, y);
 
         if (tile === TileType.PATH || tile === TileType.FOUNTAIN) {
-          // Soft warm sandstone path with rounded cobblestones
-          ctx.fillStyle = '#e7d2ae';
+          // Soft organic painted sandy village road (zero repetitive grid!)
+          ctx.fillStyle = '#d7be93';
           ctx.beginPath();
-          ctx.roundRect(px - 2, py - 2, TILE_SIZE + 4, TILE_SIZE + 4, 8);
+          ctx.roundRect(px - 4, py - 4, TILE_SIZE + 8, TILE_SIZE + 8, 12);
+          ctx.fill();
+          ctx.fillStyle = '#ead7b4';
+          ctx.beginPath();
+          ctx.roundRect(px - 2, py - 2, TILE_SIZE + 4, TILE_SIZE + 4, 10);
           ctx.fill();
 
-          const stones = [
-            { sx: 4, sy: 4, sw: 11, sh: 9, col: '#f2e3c6' },
-            { sx: 17, sy: 5, sw: 10, sh: 9, col: '#ecd8b4' },
-            { sx: 5, sy: 16, sw: 10, sh: 10, col: '#ebd6b0' },
-            { sx: 17, sy: 16, sw: 11, sh: 10, col: '#f4e6cc' },
-          ];
-          for (const s of stones) {
-            ctx.fillStyle = s.col;
-            ctx.strokeStyle = 'rgba(168, 138, 96, 0.45)';
+          // Organic varied flat stepping stones (seeded per tile so no grid repetition)
+          const count = h > 0.45 ? 2 : 1;
+          for (let s = 0; s < count; s++) {
+            const h1 = hash2d(x * 3 + s, y * 5 + s);
+            const h2 = hash2d(x * 7 + s, y * 11 + s);
+            const rx = px + 6 + h1 * 18;
+            const ry = py + 6 + h2 * 18;
+            const rw = 5 + (h1 * 5);
+            const rh = 3.5 + (h2 * 3.5);
+            ctx.fillStyle = s % 2 === 0 ? '#f4e8d0' : '#dfcaa4';
+            ctx.strokeStyle = 'rgba(156, 124, 82, 0.32)';
             ctx.lineWidth = 1;
             ctx.beginPath();
-            ctx.roundRect(px + s.sx, py + s.sy, s.sw, s.sh, 4);
+            ctx.ellipse(rx, ry, rw, rh, (h1 - 0.5) * 0.6, 0, Math.PI * 2);
             ctx.fill();
             ctx.stroke();
           }
@@ -740,19 +746,34 @@ export class WorldRenderer {
           tile === TileType.PORTAL_LAGOON ||
           tile === TileType.FISHING_PIER
         ) {
-          // Smooth sunlit wooden dock planks
-          ctx.fillStyle = '#a87447';
-          ctx.strokeStyle = '#5e3c22';
-          ctx.lineWidth = 1.2;
-          ctx.beginPath();
-          ctx.roundRect(px + 1, py + 1, TILE_SIZE - 2, TILE_SIZE - 2, 4);
-          ctx.fill();
-          ctx.stroke();
-          for (let i = 0; i < 4; i++) {
-            ctx.fillStyle = i % 2 === 0 ? '#d8a673' : '#cb9660';
-            ctx.beginPath();
-            ctx.roundRect(px + 3, py + i * 7.5 + 2, TILE_SIZE - 6, 5.5, 2);
-            ctx.fill();
+          // Seamless continuous wooden boardwalk bridge/pier planks (no box seams!)
+          const isHorizBridge =
+            tile === TileType.PORTAL_HOME ||
+            tile === TileType.PORTAL_WILDS ||
+            (tile === TileType.PORTAL_HUB && map.id !== 'lagoon');
+          ctx.fillStyle = '#9c6a40';
+          ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
+          if (isHorizBridge) {
+            for (let i = 0; i < 4; i++) {
+              ctx.fillStyle = i % 2 === 0 ? '#d8a673' : '#cb9660';
+              ctx.fillRect(px + i * 8 + 0.5, py + 2, 6.5, TILE_SIZE - 4);
+            }
+            // Top & bottom timber bridge rails only on outer bridge edges
+            const upSame = y > 0 && map.tiles[y - 1][x] === tile;
+            const downSame = y < map.height - 1 && map.tiles[y + 1][x] === tile;
+            ctx.fillStyle = '#704626';
+            if (!upSame) ctx.fillRect(px, py, TILE_SIZE, 4);
+            if (!downSame) ctx.fillRect(px, py + TILE_SIZE - 4, TILE_SIZE, 4);
+          } else {
+            for (let i = 0; i < 4; i++) {
+              ctx.fillStyle = i % 2 === 0 ? '#d8a673' : '#cb9660';
+              ctx.fillRect(px + 2, py + i * 8 + 0.5, TILE_SIZE - 4, 6.5);
+            }
+            const leftSame = x > 0 && map.tiles[y][x - 1] === tile;
+            const rightSame = x < map.width - 1 && map.tiles[y][x + 1] === tile;
+            ctx.fillStyle = '#704626';
+            if (!leftSame) ctx.fillRect(px, py, 4, TILE_SIZE);
+            if (!rightSame) ctx.fillRect(px + TILE_SIZE - 4, py, 4, TILE_SIZE);
           }
           if (tile === TileType.FISHING_PIER && (y === 12 || x === 8 || x === 17)) {
             const pulse = 0.45 + Math.sin(timeSec * 3.8 + x) * 0.35;
