@@ -3,6 +3,7 @@ import type {
   AvatarConfig,
   BattleActionPayload,
   BattleState,
+  CropType,
   Direction,
   DuelInvite,
   HouseStats,
@@ -36,13 +37,18 @@ export class NetworkClient {
   login(payload: {
     playerId?: string;
     name: string;
+    passcode?: string;
     avatar: AvatarConfig;
     starterSpeciesId: string;
-  }): Promise<{ ok: boolean; profile?: PlayerProfile; error?: string }> {
+  }): Promise<{ ok: boolean; profile?: PlayerProfile; error?: string; isReturning?: boolean }> {
     return new Promise((resolve) => {
-      this.socket.emit('player:login', payload, (res: { ok: boolean; profile?: PlayerProfile; error?: string }) => {
-        resolve(res);
-      });
+      this.socket.emit(
+        'player:login',
+        payload,
+        (res: { ok: boolean; profile?: PlayerProfile; error?: string; isReturning?: boolean }) => {
+          resolve(res);
+        }
+      );
     });
   }
 
@@ -76,6 +82,22 @@ export class NetworkClient {
 
   fishLagoon(): void {
     this.socket.emit('lagoon:fish');
+  }
+
+  useBerry(creatureUid: string, berryType: 'heal' | 'xp'): void {
+    this.socket.emit('player:useBerry', { creatureUid, berryType });
+  }
+
+  plantCrop(plotIndex: number, crop: CropType): void {
+    this.socket.emit('garden:plant', { plotIndex, crop });
+  }
+
+  harvestCrop(plotIndex: number): void {
+    this.socket.emit('garden:harvest', { plotIndex });
+  }
+
+  waterCrop(ownerId: string, plotIndex: number): void {
+    this.socket.emit('garden:water', { ownerId, plotIndex });
   }
 
   inviteTrade(targetPlayerId: string): void {

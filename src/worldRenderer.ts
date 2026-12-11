@@ -1,4 +1,4 @@
-import { CREATURE_SPECIES, FURNITURE_CATALOG } from '../shared/gameData.js';
+import { CREATURE_SPECIES, CROP_CATALOG, FURNITURE_CATALOG } from '../shared/gameData.js';
 import {
   MAPS,
   TILE_SIZE,
@@ -178,8 +178,9 @@ export class WorldRenderer {
       this.drawDecorateOverlay(state);
     }
 
-    // 4. Placed furniture in Home (with ground shadows + ambient effects)
+    // 4. Placed furniture & fertile Potager garden plots in Home
     if (state.zone === 'home' && state.homeData) {
+      this.drawGardenPlots(state.homeData, timeSec);
       for (const item of state.homeData.placedFurniture) {
         const px = item.x * TILE_SIZE;
         const py = item.y * TILE_SIZE;
@@ -765,6 +766,76 @@ export class WorldRenderer {
         }
       }
     }
+  }
+
+  private drawGardenPlots(homeData: HouseVisitData, timeSec: number): void {
+    const ctx = this.ctx;
+    const now = Date.now();
+    const plots = homeData.gardenPlots ?? [];
+
+    for (let i = 0; i < 4; i++) {
+      const gx = 5 + i;
+      const gy = 10;
+      const px = gx * TILE_SIZE;
+      const py = gy * TILE_SIZE;
+      const plot = plots[i];
+
+      // Wooden raised garden bed + rich soil
+      ctx.fillStyle = '#7a4b2c';
+      ctx.fillRect(px + 1, py + 2, TILE_SIZE - 2, TILE_SIZE - 4);
+      ctx.fillStyle = '#a36b43';
+      ctx.fillRect(px + 2, py + 3, TILE_SIZE - 4, TILE_SIZE - 6);
+      const isWatered = Boolean(plot?.crop && plot.wateredBy.length > 0);
+      ctx.fillStyle = isWatered ? '#523420' : '#6e472b';
+      ctx.fillRect(px + 4, py + 5, TILE_SIZE - 8, TILE_SIZE - 10);
+      // Tilled soil furrows
+      ctx.fillStyle = isWatered ? '#3f2616' : '#57361f';
+      ctx.fillRect(px + 6, py + 9, TILE_SIZE - 12, 2);
+      ctx.fillRect(px + 6, py + 15, TILE_SIZE - 12, 2);
+      ctx.fillRect(px + 6, py + 21, TILE_SIZE - 12, 2);
+
+      if (!plot || !plot.crop) continue;
+      const def = CROP_CATALOG[plot.crop];
+      const progress = Math.min(1, Math.max(0, (now - plot.plantedAt) / Math.max(1, plot.growDurationMs)));
+
+      if (progress < 0.45) {
+        // Tiny green seedling
+        ctx.fillStyle = '#52c45d';
+        ctx.fillRect(px + 14, py + 14, 4, 6);
+        ctx.fillStyle = '#8ef08d';
+        ctx.fillRect(px + 11, py + 12, 4, 3);
+        ctx.fillRect(px + 17, py + 12, 4, 3);
+      } else if (progress < 1) {
+        // Growing leafy bush
+        ctx.fillStyle = '#2d8a45';
+        ctx.fillRect(px + 9, py + 10, 14, 12);
+        ctx.fillStyle = '#58c768';
+        ctx.fillRect(px + 11, py + 8, 10, 10);
+        ctx.fillStyle = def.color;
+        ctx.fillRect(px + 14, py + 11, 4, 4);
+      } else {
+        // Ripe sparkling harvest!
+        const bob = Math.sin(timeSec * 4 + i) * 1.5;
+        ctx.fillStyle = 'rgba(255, 245, 150, 0.35)';
+        ctx.beginPath();
+        ctx.arc(px + 16, py + 14, 13, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#2d8a45';
+        ctx.fillRect(px + 8, py + 11, 16, 11);
+        ctx.fillStyle = '#58c768';
+        ctx.fillRect(px + 10, py + 9, 12, 10);
+        ctx.fillStyle = def.color;
+        ctx.fillRect(px + 10, py + 8 + bob, 5, 5);
+        ctx.fillRect(px + 17, py + 9 + bob, 5, 5);
+        ctx.fillRect(px + 13, py + 13 + bob, 5, 5);
+        ctx.fillStyle = def.accent;
+        ctx.fillRect(px + 11, py + 9 + bob, 2, 2);
+        ctx.fillRect(px + 18, py + 10 + bob, 2, 2);
+      }
+    }
+
+    // Small sign label above the potager
+    this.drawTag(7 * TILE_SIZE, 10 * TILE_SIZE - 6, '🌱 Potager (Clic!)', '#2d7a47');
   }
 
   private drawLandmarks(map: GameMap, timeSec: number): void {

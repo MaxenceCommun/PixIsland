@@ -15,6 +15,7 @@ import {
 } from '../shared/battleEngine.js';
 import {
   CREATURE_SPECIES,
+  CROP_CATALOG,
   FURNITURE_CATALOG,
   LAGOON_FISHING_SPECIES,
   QUEST_CATALOG,
@@ -26,6 +27,7 @@ import type {
   BattleActionPayload,
   BattleFighter,
   BattleState,
+  CropType,
   Direction,
   DuelInvite,
   HouseVisitData,
@@ -35,7 +37,7 @@ import type {
   TradeSessionState,
   ZoneId,
 } from '../shared/types.js';
-import { PlayerStore } from './store.js';
+import { PlayerStore, makeDefaultGardenPlots } from './store.js';
 
 const PORT = Number(process.env.PORT ?? 3001);
 const app = express();
@@ -89,11 +91,15 @@ function emitProfile(playerId: string): void {
 }
 
 function buildHouseVisit(owner: PlayerProfile, viewer: PlayerProfile): HouseVisitData {
+  if (!owner.gardenPlots || owner.gardenPlots.length !== 4) {
+    owner.gardenPlots = makeDefaultGardenPlots();
+  }
   return {
     ownerId: owner.id,
     ownerName: owner.name,
     ownerAvatar: owner.avatar,
     placedFurniture: owner.placedFurniture,
+    gardenPlots: owner.gardenPlots,
     creatures: owner.creatures,
     likes: owner.houseLikes,
     hasLiked: viewer.likedHouseIds.includes(owner.id),
@@ -362,6 +368,33 @@ function resolveBattleTurn(battle: ActiveBattle): void {
     }
   }
 
+  // Handle berry heal action (both sides)
+  for (const [sideIdx, act] of [
+    [0, a0],
+    [1, a1],
+  ] as const) {
+    if (act.type === 'berry_heal') {
+      const side = state.sides[sideIdx];
+      const profile = store.get(side.playerId);
+      const fighter = side.team[side.activeIndex];
+      if (profile && fighter && fighter.hp > 0) {
+        if ((profile.berriesHeal ?? 0) > 0) {
+          profile.berriesHeal = (profile.berriesHeal ?? 0) - 1;
+          const healAmt = Math.max(12, Math.round(fighter.maxHp * 0.45));
+          const prev = fighter.hp;
+          fighter.hp = Math.min(fighter.maxHp, fighter.hp + healAmt);
+          turnLogs.push(
+            `🫐 ${side.playerName} donne une Baie Sève à ${fighter.name} (+${fighter.hp - prev} PV) !`
+          );
+          store.scheduleSave(profile.id);
+          emitProfile(profile.id);
+        } else {
+          turnLogs.push(`${side.playerName} n’a plus de Baie Sève !`);
+        }
+      }
+    }
+  }
+
   // Handle switches first
   const pairs: Array<{ sideIdx: 0 | 1; action: BattleActionPayload }> = [
     { sideIdx: 0, action: a0 },
@@ -445,24 +478,19 @@ io.on('connection', (socket) => {
       payload: {
         playerId?: string;
         name: string;
+        passcode?: string;
         avatar: AvatarConfig;
         starterSpeciesId: string;
       },
-      cb?: (res: { ok: boolean; profile?: PlayerProfile; error?: string }) => void
+      cb?: (res: { ok: boolean; profile?: PlayerProfile; error?: string; isReturning?: boolean }) => void
     ) => {
-      const id =
-        payload.playerId && payload.playerId.length >= 6
-          ? payload.playerId
-          : `plr_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
-
-      let profile = store.get(id);
-      if (!profile) {
-        profile = store.createPlayer(id, payload.name, payload.avatar, payload.starterSpeciesId);
-      } else if (payload.name?.trim()) {
-        profile.name = payload.name.trim().slice(0, 18);
-        if (payload.avatar) profile.avatar = payload.avatar;
-        store.scheduleSave();
+      const auth = store.authenticateOrCreate(payload);
+      if (!auth.ok || !auth.profile) {
+        cb?.({ ok: false, error: auth.error ?? 'Connexion impossible.' });
+        return;
       }
+      const profile = auth.profile;
+      const id = profile.id;
 
       // Disconnect old socket if reconnecting with same playerId
       const existingSock = playerIdToSocket.get(id);
@@ -498,7 +526,7 @@ io.on('connection', (socket) => {
         players: getPlayersInRoom('hub'),
       });
       emitProfile(id);
-      cb?.({ ok: true, profile });
+      cb?.({ ok: true, profile, isReturning: auth.isReturning });
     }
   );
 
@@ -611,6 +639,143 @@ io.on('connection', (socket) => {
     broadcastHouseUpdate(ctx.profile.id);
     socket.emit('player:evolved', { oldName, newName: newSp.name, speciesId: targetSpeciesId });
     socket.emit('toast', `🌟 Incroyable ! ${oldName} évolue en ${newSp.name} !`);
+  });
+
+  socket.on('player:useBerry', (payload: { creatureUid: string; berryType: 'heal' | 'xp' }) => {
+    const ctx = getCurrentPlayer();
+    if (!ctx) return;
+    const { profile } = ctx;
+    const c = profile.creatures.find((x) => x.uid === payload.creatureUid);
+    if (!c) return;
+    const sp = CREATURE_SPECIES[c.speciesId];
+
+    if (payload.berryType === 'heal') {
+      if ((profile.berriesHeal ?? 0) <= 0) {
+        socket.emit('toast', 'Tu n’as plus de Baie Sève ! Plante-en dans ton potager.');
+        return;
+      }
+      profile.berriesHeal = (profile.berriesHeal ?? 0) - 1;
+      c.happiness = Math.min(100, c.happiness + 15);
+      c.maxHp = computeMaxHp(c.speciesId, c.level, c.happiness);
+      c.hp = c.maxHp;
+      store.scheduleSave(profile.id);
+      emitProfile(profile.id);
+      broadcastHouseUpdate(profile.id);
+      socket.emit('toast', `🫐 ${sp.name} déguste une Baie Sève ! PV max & Bonheur ${c.happiness}/100.`);
+      return;
+    }
+
+    if ((profile.berriesXp ?? 0) <= 0) {
+      socket.emit('toast', 'Tu n’as plus de Baie Étoile ! Plante-en dans ton potager.');
+      return;
+    }
+    profile.berriesXp = (profile.berriesXp ?? 0) - 1;
+    const { leveledUp } = grantXp(c, 55);
+    store.scheduleSave(profile.id);
+    emitProfile(profile.id);
+    broadcastHouseUpdate(profile.id);
+    socket.emit(
+      'toast',
+      leveledUp
+        ? `🍓 ${sp.name} passe au Niveau ${c.level} grâce à la Baie Étoile !`
+        : `🍓 ${sp.name} gagne +55 XP grâce à la Baie Étoile !`
+    );
+  });
+
+  // Cozy Garden Planting, Watering & Harvesting
+  socket.on('garden:plant', (payload: { plotIndex: number; crop: CropType }) => {
+    const ctx = getCurrentPlayer();
+    if (!ctx) return;
+    const { profile } = ctx;
+    if (!profile.gardenPlots || profile.gardenPlots.length !== 4) {
+      profile.gardenPlots = makeDefaultGardenPlots();
+    }
+    const plot = profile.gardenPlots[payload.plotIndex];
+    const def = CROP_CATALOG[payload.crop];
+    if (!plot || !def) return;
+    if (plot.crop) {
+      socket.emit('toast', 'Cette parcelle contient déjà une plante.');
+      return;
+    }
+    if (profile.coins < def.priceCoins) {
+      socket.emit('toast', `Il faut ${def.priceCoins} 🪙 pour planter ${def.name}.`);
+      return;
+    }
+    profile.coins -= def.priceCoins;
+    plot.crop = def.id;
+    plot.plantedAt = Date.now();
+    plot.growDurationMs = def.growSeconds * 1000;
+    plot.wateredBy = [];
+    store.scheduleSave(profile.id);
+    emitProfile(profile.id);
+    broadcastHouseUpdate(profile.id);
+    socket.emit('toast', `🌱 ${def.name} plantée ! Prête dans ${def.growSeconds}s.`);
+  });
+
+  socket.on('garden:harvest', (payload: { plotIndex: number }) => {
+    const ctx = getCurrentPlayer();
+    if (!ctx) return;
+    const { profile } = ctx;
+    const plot = profile.gardenPlots?.[payload.plotIndex];
+    if (!plot || !plot.crop) return;
+    if (Date.now() - plot.plantedAt < plot.growDurationMs) {
+      const rem = Math.ceil((plot.growDurationMs - (Date.now() - plot.plantedAt)) / 1000);
+      socket.emit('toast', `⏳ Encore ${rem}s avant la récolte !`);
+      return;
+    }
+    const crop = plot.crop;
+    plot.crop = null;
+    plot.plantedAt = 0;
+    plot.wateredBy = [];
+
+    if (crop === 'baie_seve') {
+      profile.berriesHeal = (profile.berriesHeal ?? 0) + 2;
+      socket.emit('toast', '🫐 Récolté +2 Baies Sève !');
+    } else if (crop === 'baie_etoile') {
+      profile.berriesXp = (profile.berriesXp ?? 0) + 1;
+      socket.emit('toast', '🍓 Récolté +1 Baie Étoile (+55 XP) !');
+    } else {
+      profile.coins += 35;
+      profile.materials += 2;
+      socket.emit('toast', '🌻 Récolté une Fleur d’Or (+35 🪙, +2 🪵) !');
+    }
+    store.scheduleSave(profile.id);
+    emitProfile(profile.id);
+    broadcastHouseUpdate(profile.id);
+  });
+
+  socket.on('garden:water', (payload: { ownerId: string; plotIndex: number }) => {
+    const ctx = getCurrentPlayer();
+    if (!ctx) return;
+    const owner = store.get(payload.ownerId);
+    const plot = owner?.gardenPlots?.[payload.plotIndex];
+    if (!owner || !plot || !plot.crop) return;
+    if (plot.wateredBy.includes(ctx.profile.id)) {
+      socket.emit('toast', 'Tu as déjà arrosé cette parcelle !');
+      return;
+    }
+    const elapsed = Date.now() - plot.plantedAt;
+    if (elapsed >= plot.growDurationMs) {
+      socket.emit('toast', 'Cette plante est déjà prête à être récoltée !');
+      return;
+    }
+    plot.wateredBy.push(ctx.profile.id);
+    // Speed up remaining growth by 45%
+    const remaining = plot.growDurationMs - elapsed;
+    plot.growDurationMs = Math.max(elapsed + 2000, Math.round(elapsed + remaining * 0.55));
+    if (owner.id !== ctx.profile.id) {
+      ctx.profile.coins += 6;
+      emitProfile(ctx.profile.id);
+      store.scheduleSave(ctx.profile.id);
+    }
+    store.scheduleSave(owner.id);
+    broadcastHouseUpdate(owner.id);
+    socket.emit(
+      'toast',
+      owner.id === ctx.profile.id
+        ? '💧 Parcelle arrosée ! Elle pousse beaucoup plus vite.'
+        : `💧 Tu as arrosé le potager de ${owner.name} ! (+6 🪙)`
+    );
   });
 
   socket.on('quests:claim', (payload: { questId: string }) => {
@@ -1372,6 +1537,8 @@ io.on('connection', (socket) => {
   });
 });
 
-server.listen(PORT, () => {
-  console.log(`🏝️ Serveur PixIsland lancé sur http://localhost:${PORT}`);
+store.init().then(() => {
+  server.listen(PORT, () => {
+    console.log(`🏝️ Serveur PixIsland lancé sur http://localhost:${PORT}`);
+  });
 });

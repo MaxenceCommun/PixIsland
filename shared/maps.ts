@@ -363,6 +363,8 @@ export function isIndoorHomeTile(x: number, y: number): boolean {
 export function isGardenHomeTile(x: number, y: number): boolean {
   const map = MAPS.home;
   if (y < 0 || y >= map.height || x < 0 || x >= map.width) return false;
+  // Reserve x=5..8, y=10 for the 4 fertile Potager plots
+  if (y === 10 && x >= 5 && x <= 8) return false;
   const tile = map.tiles[y][x];
   return (tile === TileType.GRASS || tile === TileType.FLOWER) && y >= 10 && y <= 15 && x >= 3 && x <= 20;
 }

@@ -905,6 +905,71 @@ dialog h1 {
   flex-wrap: wrap;
 }
 
+.login-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px;
+}
+
+.touch-pad {
+  position: absolute;
+  bottom: 14px;
+  right: 14px;
+  display: none;
+  z-index: 9;
+  user-select: none;
+  touch-action: none;
+}
+
+.touch-pad.visible {
+  display: block;
+}
+
+.dpad-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 46px);
+  grid-template-rows: repeat(3, 46px);
+  gap: 5px;
+}
+
+.pad-btn {
+  border: 2px solid rgba(255, 250, 240, 0.8);
+  border-radius: 12px;
+  background: rgba(24, 38, 48, 0.72);
+  color: #fff;
+  font-size: 1.05rem;
+  font-weight: 800;
+  cursor: pointer;
+  touch-action: none;
+}
+
+.pad-btn:active {
+  background: rgba(60, 157, 99, 0.9);
+  transform: scale(0.95);
+}
+
+.pad-act {
+  background: rgba(60, 157, 99, 0.85);
+}
+
+@media (hover: none) and (pointer: coarse) {
+  .touch-pad {
+    display: block;
+  }
+}
+
+.berry-row {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.berry-row .btn {
+  flex: 1;
+  font-size: 0.76rem;
+  padding: 5px 7px;
+}
+
 @media (max-width: 680px) {
   .starter-grid,
   .battle-arena,

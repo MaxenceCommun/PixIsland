@@ -30,6 +30,7 @@ import {
   renderShopModal,
   renderTeamModal,
   renderTradeModal,
+  renderGardenModal,
   setupLoginDialog,
   showToast,
 } from './ui.js';
@@ -164,6 +165,27 @@ const dialogShop = document.getElementById('dialog-shop') as HTMLDialogElement;
 const dialogArena = document.getElementById('dialog-arena') as HTMLDialogElement;
 const dialogHouses = document.getElementById('dialog-houses') as HTMLDialogElement;
 const dialogQuests = document.getElementById('dialog-quests') as HTMLDialogElement;
+const dialogGarden = document.getElementById('dialog-garden') as HTMLDialogElement;
+
+function openGarden(): void {
+  if (!profile || !homeData) return;
+  audio.click();
+  renderGardenModal(homeData, profile, {
+    onPlant: (idx, crop) => {
+      audio.place();
+      net.plantCrop(idx, crop);
+    },
+    onHarvest: (idx) => {
+      audio.coin();
+      net.harvestCrop(idx);
+    },
+    onWater: (ownerId, idx) => {
+      audio.heal();
+      net.waterCrop(ownerId, idx);
+    },
+  });
+  if (!dialogGarden.open) dialogGarden.showModal();
+}
 
 function openQuests(): void {
   if (!profile) return;
@@ -181,7 +203,11 @@ function openTeam(): void {
   renderTeamModal(
     profile,
     (teamIds) => net.setTeam(teamIds),
-    (uid) => net.evolveCreature(uid)
+    (uid) => net.evolveCreature(uid),
+    (uid, berry) => {
+      audio.heal();
+      net.useBerry(uid, berry);
+    }
   );
   if (!dialogTeam.open) dialogTeam.showModal();
 }
@@ -310,7 +336,31 @@ musicBtn.addEventListener('click', () => {
   showToast(on ? '🎶 Musique cozy activée !' : '🎵 Musique mise en pause.');
 });
 
+// Touch D-Pad wiring
+const touchPad = document.getElementById('touch-pad')!;
+document.getElementById('btn-toggle-pad')!.addEventListener('click', () => {
+  audio.click();
+  touchPad.classList.toggle('visible');
+});
+for (const btn of touchPad.querySelectorAll<HTMLButtonElement>('[data-key]')) {
+  const key = btn.dataset.key!;
+  const press = (e: Event) => {
+    e.preventDefault();
+    keys.add(key);
+  };
+  const release = (e: Event) => {
+    e.preventDefault();
+    keys.delete(key);
+  };
+  btn.addEventListener('pointerdown', press);
+  btn.addEventListener('pointerup', release);
+  btn.addEventListener('pointerleave', release);
+  btn.addEventListener('pointercancel', release);
+}
+document.getElementById('pad-interact')!.addEventListener('click', () => handleInteractKey());
+
 // Home Bar buttons
+document.getElementById('btn-home-garden')!.addEventListener('click', openGarden);
 document.getElementById('btn-home-decorate')!.addEventListener('click', () => {
   audio.click();
   decorateMode = !decorateMode;
@@ -411,6 +461,20 @@ canvas.addEventListener('click', (e) => {
     return;
   }
 
+  // 1b. Click directly on one of the 4 Potager garden plots (x=5..8, y=10)
+  if (zone === 'home' && homeData && tile.y === 10 && tile.x >= 5 && tile.x <= 8) {
+    const plotIdx = tile.x - 5;
+    const plot = homeData.gardenPlots?.[plotIdx];
+    const isOwner = homeData.ownerId === profile.id;
+    if (plot?.crop && Date.now() - plot.plantedAt >= plot.growDurationMs && isOwner) {
+      audio.coin();
+      net.harvestCrop(plotIdx);
+      return;
+    }
+    openGarden();
+    return;
+  }
+
   // 2. Click rare creature in garden
   if (
     zone === 'home' &&
@@ -478,7 +542,11 @@ net.onProfile(({ profile: p, houseStats: hs }) => {
     renderTeamModal(
       p,
       (ids) => net.setTeam(ids),
-      (uid) => net.evolveCreature(uid)
+      (uid) => net.evolveCreature(uid),
+      (uid, berry) => {
+        audio.heal();
+        net.useBerry(uid, berry);
+      }
     );
   }
   if (dialogShop.open) {
@@ -562,6 +630,22 @@ net.onHomeData((data) => {
       data.ownerId === profile.id ? 'Ma Maison & Jardin' : `Maison de ${data.ownerName}`;
     renderHud(profile, label, Math.max(1, onlinePlayers.size));
     refreshHomeUi();
+    if (dialogGarden.open) {
+      renderGardenModal(data, profile, {
+        onPlant: (idx, crop) => {
+          audio.place();
+          net.plantCrop(idx, crop);
+        },
+        onHarvest: (idx) => {
+          audio.coin();
+          net.harvestCrop(idx);
+        },
+        onWater: (ownerId, idx) => {
+          audio.heal();
+          net.waterCrop(ownerId, idx);
+        },
+      });
+    }
   }
 });
 
@@ -637,36 +721,59 @@ net.onEvolved(() => {
 net.onToast((msg) => showToast(msg));
 
 // Login dialog setup
-const loginDialog = setupLoginDialog(async ({ name, avatar, starterSpeciesId }) => {
-  const existingId = sessionStorage.getItem('pixisland_player_id') ?? undefined;
+const loginDialog = setupLoginDialog(async ({ name, passcode, avatar, starterSpeciesId }) => {
+  const existingId = passcode ? undefined : sessionStorage.getItem('pixisland_player_id') ?? undefined;
   const res = await net.login({
     playerId: existingId,
     name,
+    passcode,
     avatar,
     starterSpeciesId,
   });
   if (res.ok) {
     loginDialog.close();
-    showToast(`🏝️ Bienvenue sur PixIsland, ${res.profile?.name} !`);
+    showToast(
+      res.isReturning
+        ? `🏝️ Bon retour sur PixIsland, ${res.profile?.name} !`
+        : `🏝️ Bienvenue sur PixIsland, ${res.profile?.name} !`
+    );
   } else {
     showToast(res.error ?? 'Connexion impossible.');
   }
 });
 loginDialog.showModal();
 
-// Periodic client-side refresh of pending passive harvest counter while inside own house
+// Periodic refresh of pending harvest & live garden countdowns
 setInterval(() => {
-  if (profile && zone === 'home' && homeData && homeData.ownerId === profile.id) {
-    const liveStats = computeHouseStats(
-      profile.placedFurniture,
-      profile.creatures,
-      profile.lastHarvestAt
-    );
-    houseStats = liveStats;
-    homeData.stats = liveStats;
-    refreshHomeHarvestDisplay(liveStats);
+  if (profile && zone === 'home' && homeData) {
+    if (homeData.ownerId === profile.id) {
+      const liveStats = computeHouseStats(
+        profile.placedFurniture,
+        profile.creatures,
+        profile.lastHarvestAt
+      );
+      houseStats = liveStats;
+      homeData.stats = liveStats;
+      refreshHomeHarvestDisplay(liveStats);
+    }
+    if (dialogGarden.open) {
+      renderGardenModal(homeData, profile, {
+        onPlant: (idx, crop) => {
+          audio.place();
+          net.plantCrop(idx, crop);
+        },
+        onHarvest: (idx) => {
+          audio.coin();
+          net.harvestCrop(idx);
+        },
+        onWater: (ownerId, idx) => {
+          audio.heal();
+          net.waterCrop(ownerId, idx);
+        },
+      });
+    }
   }
-}, 4000);
+}, 2000);
 
 // Game loop
 let lastFrame = performance.now();

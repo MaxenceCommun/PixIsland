@@ -33,6 +33,7 @@
           <button type="button" id="btn-open-arena" class="btn btn-purple">⚔️ PvP</button>
           <button type="button" id="btn-open-houses" class="btn btn-soft">🔑 Visites</button>
           <button type="button" id="btn-cycle-time" class="btn btn-soft" title="Changer l'heure">☀️ Jour</button>
+          <button type="button" id="btn-toggle-pad" class="btn btn-soft" title="Afficher/masquer le pad tactile">📱</button>
           <button type="button" id="btn-toggle-sfx" class="btn btn-soft" title="Effets sonores">🔊</button>
           <button type="button" id="btn-toggle-music" class="btn btn-soft" title="Musique cozy">🎵</button>
         </nav>
@@ -59,6 +60,7 @@
               <span id="home-likes" class="pill-small">❤️ 0</span>
             </div>
             <div class="home-bar-buttons">
+              <button type="button" id="btn-home-garden" class="btn btn-green">🌱 Potager</button>
               <button type="button" id="btn-home-decorate" class="btn btn-warm">🪑 Décorer</button>
               <button type="button" id="btn-home-harvest" class="btn btn-green">🎁 Récolter (<span id="home-pending">0</span>)</button>
               <button type="button" id="btn-home-adopt" class="btn btn-purple" hidden>🌟 Adopter Rare !</button>
@@ -101,6 +103,21 @@
           ZQSD / Flèches : Bouger • <strong>E</strong> : Interagir • <strong>Clic</strong> sur joueur/Pix
         </div>
 
+        <!-- Mobile Touch D-Pad -->
+        <div id="touch-pad" class="touch-pad" aria-label="Contrôles tactiles">
+          <div class="dpad-grid">
+            <span></span>
+            <button type="button" class="pad-btn" data-key="arrowup" aria-label="Haut">▲</button>
+            <span></span>
+            <button type="button" class="pad-btn" data-key="arrowleft" aria-label="Gauche">◀</button>
+            <button type="button" class="pad-btn pad-act" id="pad-interact" aria-label="Interagir">E</button>
+            <button type="button" class="pad-btn" data-key="arrowright" aria-label="Droite">▶</button>
+            <span></span>
+            <button type="button" class="pad-btn" data-key="arrowdown" aria-label="Bas">▼</button>
+            <span></span>
+          </div>
+        </div>
+
         <!-- Toast notifications -->
         <div id="toast-stack" class="toast-stack" aria-live="polite"></div>
 
@@ -122,10 +139,16 @@
         Capture des créatures féeriques, décore ta maison vivante et défie d'autres joueurs en PvP.
       </p>
       <form id="login-form" class="login-form">
-        <label class="field">
-          <span>Ton pseudo</span>
-          <input id="input-name" type="text" required maxlength="18" placeholder="Ex. Luna, Sacha, Léo..." autofocus />
-        </label>
+        <div class="login-row">
+          <label class="field">
+            <span>Ton pseudo</span>
+            <input id="input-name" type="text" required maxlength="18" placeholder="Ex. Luna, Sacha, Léo..." autofocus />
+          </label>
+          <label class="field">
+            <span>Code secret (optionnel, pour retrouver ton île)</span>
+            <input id="input-passcode" type="password" maxlength="24" placeholder="4+ car. (ex. 1234)" autocomplete="current-password" />
+          </label>
+        </div>
 
         <div class="avatar-picker">
           <div>
@@ -267,6 +290,18 @@
         Complète des objectifs d'exploration, de déco, de pêche et de combat pour gagner pièces, matériaux et Graines-Lien !
       </p>
       <div id="quests-list" class="mini-list"></div>
+    </dialog>
+
+    <!-- Modal 10: Cozy Garden Plots -->
+    <dialog id="dialog-garden" closedby="any" aria-labelledby="garden-title">
+      <div class="modal-header">
+        <h1 id="garden-title">🌱 Potager Féerique</h1>
+        <form method="dialog"><button class="btn-close" aria-label="Fermer">✕</button></form>
+      </div>
+      <p id="garden-sub" class="modal-sub">
+        Plante des Baies Sève (soin/bonheur), Baies Étoile (+55 XP) ou Fleurs d'Or (+35 🪙). Tes amis peuvent arroser tes parcelles pour accélérer la pousse !
+      </p>
+      <div id="garden-plots-list" class="card-grid"></div>
     </dialog>
 
     <script type="module" src="/src/main.ts"></script>

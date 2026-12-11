@@ -2,6 +2,7 @@ import { canEvolveCreature } from '../shared/battleEngine.js';
 import {
   AVATAR_PRESETS,
   CREATURE_SPECIES,
+  CROP_CATALOG,
   FURNITURE_CATALOG,
   QUEST_CATALOG,
   THEME_META,
@@ -11,6 +12,7 @@ import type {
   AvatarConfig,
   BattleActionPayload,
   BattleState,
+  CropType,
   FurnitureTheme,
   HouseStats,
   HouseVisitData,
@@ -82,11 +84,20 @@ export function renderHud(profile: PlayerProfile, zoneLabel: string, onlineCount
 }
 
 export function setupLoginDialog(
-  onSubmit: (data: { name: string; avatar: AvatarConfig; starterSpeciesId: string }) => void
+  onSubmit: (data: {
+    name: string;
+    passcode?: string;
+    avatar: AvatarConfig;
+    starterSpeciesId: string;
+  }) => void
 ): HTMLDialogElement {
   const dialog = document.getElementById('dialog-login') as HTMLDialogElement;
   const form = document.getElementById('login-form') as HTMLFormElement;
   const nameInput = document.getElementById('input-name') as HTMLInputElement;
+  const passInput = document.getElementById('input-passcode') as HTMLInputElement;
+
+  const savedName = localStorage.getItem('pixisland_last_name');
+  if (savedName) nameInput.value = savedName;
 
   const avatar: AvatarConfig = {
     hairColor: AVATAR_PRESETS.hairColors[0],
@@ -158,7 +169,9 @@ export function setupLoginDialog(
     e.preventDefault();
     const name = nameInput.value.trim();
     if (!name) return;
-    onSubmit({ name, avatar: { ...avatar }, starterSpeciesId: selectedStarter });
+    localStorage.setItem('pixisland_last_name', name);
+    const passcode = passInput.value.trim() || undefined;
+    onSubmit({ name, passcode, avatar: { ...avatar }, starterSpeciesId: selectedStarter });
   });
 
   return dialog;
@@ -167,13 +180,16 @@ export function setupLoginDialog(
 export function renderTeamModal(
   profile: PlayerProfile,
   onSaveTeam: (teamIds: string[]) => void,
-  onEvolve: (creatureUid: string) => void
+  onEvolve: (creatureUid: string) => void,
+  onUseBerry: (creatureUid: string, berryType: 'heal' | 'xp') => void
 ): void {
   const list = document.getElementById('team-list')!;
   const dexList = document.getElementById('pixdex-list')!;
   const dexCount = document.getElementById('pixdex-count')!;
 
   let currentTeam = [...profile.teamIds];
+  const healBerries = profile.berriesHeal ?? 0;
+  const xpBerries = profile.berriesXp ?? 0;
 
   const drawCards = () => {
     list.innerHTML = '';
@@ -203,6 +219,10 @@ export function renderTeamModal(
         <div class="muted">PV : ${c.hp}/${c.maxHp} • 💛 Bonheur : ${c.happiness}/100${c.happiness >= 80 ? ' (+8%!)' : ''}</div>
         <div class="hp-bar"><div class="hp-fill ${hpClass}" style="width:${hpPct}%"></div></div>
         <div class="muted" style="font-size:0.76rem">${evolveHint}</div>
+        <div class="berry-row">
+          <button type="button" class="btn btn-soft btn-b-heal" ${healBerries <= 0 ? 'disabled' : ''}>🫐 Soin/+15💛 (${healBerries})</button>
+          <button type="button" class="btn btn-soft btn-b-xp" ${xpBerries <= 0 ? 'disabled' : ''}>🍓 +55 XP (${xpBerries})</button>
+        </div>
         ${
           evolveTargetId
             ? `<button type="button" class="btn btn-gold btn-evolve">🌟 Faire évoluer en ${CREATURE_SPECIES[evolveTargetId].name} !</button>`
@@ -213,6 +233,8 @@ export function renderTeamModal(
         </button>
       `;
 
+      card.querySelector('.btn-b-heal')!.addEventListener('click', () => onUseBerry(c.uid, 'heal'));
+      card.querySelector('.btn-b-xp')!.addEventListener('click', () => onUseBerry(c.uid, 'xp'));
       const evoBtn = card.querySelector('.btn-evolve');
       if (evoBtn) {
         evoBtn.addEventListener('click', () => onEvolve(c.uid));
@@ -746,6 +768,15 @@ export function renderBattleModal(
     sub.appendChild(sw);
   });
 
+  const healBerries = profile.berriesHeal ?? 0;
+  const berryBtn = document.createElement('button');
+  berryBtn.type = 'button';
+  berryBtn.className = 'btn btn-sky';
+  berryBtn.disabled = healBerries <= 0 || myActive.hp >= myActive.maxHp;
+  berryBtn.textContent = `🫐 Baie Sève (+45% PV — ${healBerries})`;
+  berryBtn.addEventListener('click', () => onAction({ type: 'berry_heal' }));
+  sub.appendChild(berryBtn);
+
   if (state.mode === 'wild') {
     const cap = document.createElement('button');
     cap.type = 'button';
@@ -839,5 +870,93 @@ export function renderQuestsModal(
       btn.addEventListener('click', () => onClaim(quest.id));
     }
     list.appendChild(row);
+  }
+}
+
+export function renderGardenModal(
+  homeData: HouseVisitData,
+  profile: PlayerProfile,
+  handlers: {
+    onPlant: (plotIndex: number, crop: CropType) => void;
+    onHarvest: (plotIndex: number) => void;
+    onWater: (ownerId: string, plotIndex: number) => void;
+  }
+): void {
+  const isOwner = homeData.ownerId === profile.id;
+  document.getElementById('garden-title')!.textContent = isOwner
+    ? '🌱 Mon Potager Féerique'
+    : `🌱 Potager de ${homeData.ownerName}`;
+  document.getElementById('garden-sub')!.textContent = isOwner
+    ? `Stock : 🫐 ${profile.berriesHeal ?? 0} Baies Sève • 🍓 ${profile.berriesXp ?? 0} Baies Étoile. Plante, arrose et récolte !`
+    : `Aide ${homeData.ownerName} en arrosant ses plantes en cours de pousse (+6 🪙 pour toi) !`;
+
+  const list = document.getElementById('garden-plots-list')!;
+  list.innerHTML = '';
+  const now = Date.now();
+  const plots = homeData.gardenPlots ?? [];
+
+  for (let i = 0; i < 4; i++) {
+    const plot = plots[i] ?? { index: i, crop: null, plantedAt: 0, growDurationMs: 45_000, wateredBy: [] };
+    const card = document.createElement('div');
+    card.className = 'pix-card';
+
+    if (!plot.crop) {
+      card.innerHTML = `
+        <strong>Parcelle #${i + 1} — Vide</strong>
+        <div class="muted">${isOwner ? 'Choisis une graine à planter :' : 'Aucune plante ici pour le moment.'}</div>
+      `;
+      if (isOwner) {
+        const btns = document.createElement('div');
+        btns.style.display = 'flex';
+        btns.style.flexDirection = 'column';
+        btns.style.gap = '5px';
+        for (const crop of Object.values(CROP_CATALOG)) {
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'btn btn-green';
+          b.disabled = profile.coins < crop.priceCoins;
+          b.textContent = `${crop.emoji} ${crop.name} (${crop.priceCoins} 🪙 • ${crop.growSeconds}s)`;
+          b.title = crop.description;
+          b.addEventListener('click', () => handlers.onPlant(i, crop.id));
+          btns.appendChild(b);
+        }
+        card.appendChild(btns);
+      }
+    } else {
+      const def = CROP_CATALOG[plot.crop];
+      const elapsed = now - plot.plantedAt;
+      const pct = Math.min(100, Math.round((elapsed / Math.max(1, plot.growDurationMs)) * 100));
+      const ripe = elapsed >= plot.growDurationMs;
+      const remSec = Math.max(0, Math.ceil((plot.growDurationMs - elapsed) / 1000));
+      const alreadyWatered = plot.wateredBy.includes(profile.id);
+
+      card.innerHTML = `
+        <strong>${def.emoji} ${def.name} (Parcelle #${i + 1})</strong>
+        <div class="muted">${ripe ? '✨ Prête à récolter !' : `⏳ Pousse en cours (${remSec}s) • 💧 ×${plot.wateredBy.length}`}</div>
+        <div class="hp-bar"><div class="hp-fill" style="width:${pct}%"></div></div>
+      `;
+
+      if (ripe && isOwner) {
+        const hBtn = document.createElement('button');
+        hBtn.type = 'button';
+        hBtn.className = 'btn btn-gold';
+        hBtn.textContent = '🎁 Récolter !';
+        hBtn.addEventListener('click', () => handlers.onHarvest(i));
+        card.appendChild(hBtn);
+      } else if (!ripe) {
+        const wBtn = document.createElement('button');
+        wBtn.type = 'button';
+        wBtn.className = 'btn btn-sky';
+        wBtn.disabled = alreadyWatered;
+        wBtn.textContent = alreadyWatered
+          ? '💧 Déjà arrosée'
+          : isOwner
+          ? '💧 Arroser (-45% temps)'
+          : '💧 Arroser (+6 🪙)';
+        wBtn.addEventListener('click', () => handlers.onWater(homeData.ownerId, i));
+        card.appendChild(wBtn);
+      }
+    }
+    list.appendChild(card);
   }
 }

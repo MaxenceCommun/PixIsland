@@ -1,5 +1,6 @@
 import type {
   CreatureSpecies,
+  CropType,
   ElementType,
   FurnitureDef,
   FurnitureTheme,
@@ -887,6 +888,50 @@ export const FURNITURE_CATALOG: Record<string, FurnitureDef> = {
     description: 'Une sculpture en corail marin qui apporte chance et fraîcheur.',
     color: '#2ec4b6',
     accent: '#ffbf69',
+  },
+};
+
+export interface CropDef {
+  id: CropType;
+  name: string;
+  emoji: string;
+  priceCoins: number;
+  growSeconds: number;
+  color: string;
+  accent: string;
+  description: string;
+}
+
+export const CROP_CATALOG: Record<CropType, CropDef> = {
+  baie_seve: {
+    id: 'baie_seve',
+    name: 'Baie Sève',
+    emoji: '🫐',
+    priceCoins: 10,
+    growSeconds: 40,
+    color: '#34c759',
+    accent: '#a7f3d0',
+    description: 'Rend +45% PV en combat ou +15 Bonheur à un Pix !',
+  },
+  baie_etoile: {
+    id: 'baie_etoile',
+    name: 'Baie Étoile',
+    emoji: '🍓',
+    priceCoins: 15,
+    growSeconds: 50,
+    color: '#c084fc',
+    accent: '#fef08a',
+    description: 'Donne +55 XP instantanés à un Pix pour le faire monter & évoluer !',
+  },
+  fleur_dor: {
+    id: 'fleur_dor',
+    name: "Fleur d'Or",
+    emoji: '🌻',
+    priceCoins: 12,
+    growSeconds: 45,
+    color: '#fbbf24',
+    accent: '#fffbeb',
+    description: 'Se récolte contre +35 🪙 et +2 🪵 matériaux déco !',
   },
 };
 
